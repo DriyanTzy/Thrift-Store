@@ -715,6 +715,59 @@
             color: #FFFFFF;
             transform: translateY(-1px);
         }
+
+        /* ============================================
+           PRINT STYLES — Sembunyikan UI chrome saat cetak
+        ============================================ */
+        @media print {
+            /* Sembunyikan elemen navigasi & UI */
+            header,
+            footer,
+            .rp-toast-container,
+            .rp-flying-item,
+            .rp-alert,
+            .rp-nav-right,
+            #rp-toast-container {
+                display: none !important;
+            }
+
+            /* Reset background & warna untuk cetak */
+            body {
+                background: #FFFFFF !important;
+                color: #000000 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            main {
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+
+            /* Sembunyikan tombol action di halaman receipt */
+            .no-print,
+            [data-no-print] {
+                display: none !important;
+            }
+
+            /* Optimasi layout untuk kertas A4 */
+            @page {
+                size: A4;
+                margin: 15mm 12mm;
+            }
+
+            /* Pastikan gambar produk tercetak */
+            img {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            /* Hapus shadows & rounded corners berlebih untuk print */
+            * {
+                box-shadow: none !important;
+                text-shadow: none !important;
+            }
+        }
     </style>
 
     @stack('styles')

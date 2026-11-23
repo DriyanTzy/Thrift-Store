@@ -1,342 +1,333 @@
 @extends('layouts.app')
 
-@section('content')
-<div style="max-width: 680px; margin: 0 auto; padding-bottom: 3rem;">
+@push('styles')
+<style>
+    .checkout-container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding-bottom: 3rem;
+    }
 
-    <!-- Top Header: Bayar -->
-    <div style="position: relative; text-align: center; margin-bottom: 1.5rem;">
-        <a href="{{ route('products.index') }}" style="position: absolute; left: 0; top: 50%; transform: translateY(-50%); color: #0F172A; font-size: 1.1rem; text-decoration: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; background: #F1F5F9; border-radius: 50%;">
-            <i class="fa-solid fa-arrow-left"></i>
-        </a>
-        <h1 style="font-size: 1.5rem; font-weight: 800; color: #0F172A; margin: 0;">Bayar</h1>
+    .checkout-grid {
+        display: grid;
+        grid-template-columns: 1fr 380px;
+        gap: 2rem;
+        align-items: flex-start;
+    }
+
+    @media (max-width: 992px) {
+        .checkout-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    /* Stepper Header */
+    .checkout-step-badge {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.75rem;
+        font-weight: 800;
+    }
+
+    .checkout-step-badge.active {
+        background: #000000;
+        color: #FFFFFF;
+    }
+
+    .checkout-step-badge.inactive {
+        background: #E2E8F0;
+        color: #94A3B8;
+    }
+
+    .checkout-step-badge.completed {
+        background: #000000;
+        color: #FFFFFF;
+    }
+
+    .checkout-step-line {
+        width: 32px;
+        height: 2px;
+        background: #E2E8F0;
+    }
+</style>
+@endpush
+
+@section('content')
+<div class="checkout-container">
+
+    <!-- Top Header & Step Indicator -->
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 style="font-size: 2rem; font-weight: 800; color: #0F172A; margin: 0 0 0.25rem 0; letter-spacing: -0.5px;">Checkout</h1>
+            <p style="font-size: 0.9rem; color: #64748B; margin: 0; font-weight: 500;">Periksa semua barang dan lengkapi alamat pengiriman.</p>
+        </div>
+
+        <!-- 3-Step Wizard Indicator -->
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <!-- Step 1 (Active) -->
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <span class="checkout-step-badge active">1</span>
+                <span style="font-size: 0.85rem; font-weight: 800; color: #0F172A;">Checkout</span>
+            </div>
+            <span class="checkout-step-line"></span>
+
+            <!-- Step 2 -->
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <span class="checkout-step-badge inactive">2</span>
+                <span style="font-size: 0.85rem; font-weight: 600; color: #94A3B8;">Pembayaran</span>
+            </div>
+            <span class="checkout-step-line"></span>
+
+            <!-- Step 3 -->
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <span class="checkout-step-badge inactive">3</span>
+                <span style="font-size: 0.85rem; font-weight: 600; color: #94A3B8;">Selesai</span>
+            </div>
+        </div>
     </div>
 
-    @php
-        $itemsJson = json_encode(array_map(fn($p) => ['id' => $p->id, 'qty' => $p->checkout_qty ?? 1], $products));
-        $userName = auth()->check() ? auth()->user()->name : 'Shaw Nouzen';
-        $userTag = strtoupper(str_replace(['@', '.'], ['+', ''], $playerTag));
-        $sellerIds = array_values(array_filter(array_unique(array_map(fn($p) => $p->user_id, $products))));
-    @endphp
+    <div class="checkout-grid">
+        <!-- LEFT COLUMN -->
+        <div style="display: flex; flex-direction: column; gap: 1.5rem;">
 
-    <form action="{{ route('orders.store') }}" method="POST" id="checkoutForm">
-        @csrf
-        <input type="hidden" name="items" value="{{ $itemsJson }}">
-        <input type="hidden" name="player_tag" value="{{ $playerTag }}">
-        <input type="hidden" name="voucher_code" id="hiddenVoucherCode" value="">
-
-        <!-- Top Container Box -->
-        <div style="background: #F1F5F9; border-radius: 20px; padding: 1.25rem; margin-bottom: 1.5rem;">
-            
-            <!-- User Profile Badge -->
-            <div style="background: #FFFFFF; border-radius: 14px; padding: 0.85rem 1.25rem; display: flex; align-items: center; gap: 1rem; margin-bottom: 0.85rem; box-shadow: 0 2px 6px rgba(0,0,0,0.02);">
-                <div style="width: 42px; height: 42px; background: linear-gradient(135deg, #22C55E, #16A34A); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #FFF; font-size: 1.2rem; font-weight: 800;">
-                    <i class="fa-solid fa-user-ninja"></i>
-                </div>
-                <div>
-                    <h3 style="font-size: 0.95rem; font-weight: 800; color: #0F172A; margin: 0;">{{ $userName }}</h3>
-                    <p style="font-size: 0.75rem; color: #64748B; margin: 0.1rem 0 0 0; font-weight: 700; text-transform: uppercase;">{{ $userTag }}</p>
-                </div>
-            </div>
-
-            <!-- Voucher / Promo Code Input Box -->
-            <div id="voucherCodeBox" style="background: #FFFFFF; border: 2px solid #22C55E; border-radius: 14px; padding: 0.85rem 1.25rem; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: all 0.2s;" onclick="openVoucherInput()">
-                <div style="display: flex; align-items: center; gap: 0.75rem;">
-                    <div style="width: 28px; height: 28px; background: #22C55E; border-radius: 8px; color: #FFF; font-weight: 900; font-size: 0.85rem; display: flex; align-items: center; justify-content: center;">
-                        <i class="fa-solid fa-ticket"></i>
+            <!-- 1. Alamat Penerima Card -->
+            <div style="background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 20px; padding: 1.5rem 1.75rem; box-shadow: 0 2px 12px rgba(0,0,0,0.02);">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem;">
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.75rem;">
+                            <i class="fa-solid fa-location-dot" style="color: #0F172A; font-size: 1.1rem;"></i>
+                            <h2 style="font-size: 1.15rem; font-weight: 800; color: #0F172A; margin: 0;">Alamat penerima</h2>
+                        </div>
+                        <div id="address-display-text" style="font-weight: 800; font-size: 0.95rem; color: #0F172A; margin-bottom: 0.25rem;">
+                            {{ $address }}
+                        </div>
+                        <div style="font-size: 0.85rem; color: #64748B; font-weight: 500;">
+                            nama penerima <span id="recipient-name-text">{{ $recipientName }}</span>
+                        </div>
                     </div>
-                    <span id="voucherCodeText" style="font-weight: 800; font-size: 0.9rem; color: #0F172A;">+ Gunakan Voucher / Kode Promo</span>
-                </div>
-                <i class="fa-solid fa-arrow-right" style="color: #0F172A; font-size: 0.9rem;"></i>
-            </div>
 
-            <div id="voucherInputForm" style="display: none; background: #FFFFFF; border: 2px solid #22C55E; border-radius: 14px; padding: 1rem 1.25rem; margin-top: 0.5rem;">
-                <div style="display: flex; gap: 0.5rem;">
-                    <input type="text" id="voucherCodeInput" placeholder="Masukkan Kode Promo (Aplikator / Toko)..." style="flex: 1; border: 1.5px solid #CBD5E1; border-radius: 8px; padding: 0.6rem 0.85rem; font-size: 0.85rem; font-weight: 800; text-transform: uppercase; outline: none;">
-                    <button type="button" id="btnApplyVoucher" onclick="applyVoucherCode()" style="background: #0F172A; color: #FFF; border: none; border-radius: 8px; padding: 0.6rem 1.25rem; font-size: 0.85rem; font-weight: 800; cursor: pointer;">
-                        Terapkan
+                    <button type="button" onclick="openAddressModal()" 
+                            style="background: #FFFFFF; border: 1.5px solid #0F172A; border-radius: 50px; padding: 0.5rem 1.25rem; font-size: 0.82rem; font-weight: 700; color: #0F172A; cursor: pointer; white-space: nowrap; transition: all 0.2s;"
+                            onmouseover="this.style.background='#0F172A'; this.style.color='#FFFFFF';"
+                            onmouseout="this.style.background='#FFFFFF'; this.style.color='#0F172A';">
+                        + Tambah alamat
                     </button>
                 </div>
-                <div id="voucherMsg" style="display: none; font-size: 0.78rem; font-weight: 700; margin-top: 0.45rem;"></div>
+            </div>
+
+            <!-- 2. Pesanan Kamu Card -->
+            <div style="background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 20px; overflow: hidden; box-shadow: 0 2px 12px rgba(0,0,0,0.02);">
+                <div style="padding: 1.5rem 1.75rem 1rem 1.75rem; display: flex; justify-content: space-between; align-items: center;">
+                    <h2 style="font-size: 1.15rem; font-weight: 800; color: #0F172A; margin: 0;">Pesanan kamu</h2>
+                    <span style="font-size: 0.85rem; color: #64748B; font-weight: 500;">{{ $totalItemsCount }} barang dari {{ $storeCount }} toko</span>
+                </div>
+
+                <!-- Stores & Items -->
+                @foreach($groupedProducts as $storeName => $items)
+                    <!-- Store Header Bar -->
+                    <div style="background: #E5E7EB; padding: 0.65rem 1.75rem; font-weight: 700; font-size: 0.9rem; color: #0F172A;">
+                        {{ $storeName }}
+                    </div>
+
+                    <!-- Store Items -->
+                    @foreach($items as $idx => $p)
+                        @php
+                            $photo = null;
+                            if ($p->images && $p->images->count() > 0) {
+                                $photo = asset('storage/' . $p->images->first()->image_path);
+                            } elseif ($p->image) {
+                                $photo = asset('storage/' . $p->image);
+                            }
+                            $borderBottom = ($idx === count($items) - 1) ? '' : 'border-bottom: 1px solid #E2E8F0;';
+                        @endphp
+                        <div style="padding: 1.25rem 1.75rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; {{ $borderBottom }}">
+                            <div style="display: flex; align-items: center; gap: 1.25rem; flex: 1; min-width: 0;">
+                                <!-- Thumbnail -->
+                                <div style="width: 64px; height: 64px; border: 1.5px solid #E2E8F0; border-radius: 14px; background: #F8FAFC; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 4px; flex-shrink: 0;">
+                                    @if($photo)
+                                        <img src="{{ $photo }}" alt="{{ $p->name }}" style="width: 100%; height: 100%; object-fit: contain;">
+                                    @else
+                                        <i class="fa-solid fa-shirt" style="font-size: 1.4rem; color: #64748B;"></i>
+                                    @endif
+                                </div>
+
+                                <!-- Info -->
+                                <div style="min-width: 0;">
+                                    <div style="font-weight: 800; font-size: 0.95rem; color: #0F172A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                        {{ $p->name }}
+                                    </div>
+                                    <div style="font-size: 0.78rem; color: #C2410C; font-weight: 600; margin-top: 0.2rem;">
+                                        {{ $p->category->name ?? 'Thrifting Apparel' }} / {{ $p->badge ?? 'Original' }}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div style="display: flex; align-items: center; gap: 3rem; text-align: right;">
+                                <span style="font-size: 0.85rem; color: #64748B; font-weight: 500;">{{ $p->checkout_qty }} barang</span>
+                                <span style="font-size: 1.05rem; font-weight: 800; color: #0F172A; min-width: 120px; letter-spacing: -0.3px;">
+                                    Rp {{ number_format($p->price * $p->checkout_qty, 0, ',', '.') }}
+                                </span>
+                            </div>
+                        </div>
+                    @endforeach
+                @endforeach
+            </div>
+
+            <!-- 3. Pengiriman Reguler Card -->
+            <div style="background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 20px; padding: 1.25rem 1.75rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; box-shadow: 0 2px 12px rgba(0,0,0,0.02);">
+                <div style="display: flex; align-items: center; gap: 1rem;">
+                    <div style="width: 44px; height: 44px; border-radius: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                        <i class="fa-solid fa-truck" style="font-size: 1.2rem; color: #0F172A;"></i>
+                    </div>
+                    <div>
+                        <h4 style="font-size: 0.95rem; font-weight: 800; color: #0F172A; margin: 0 0 0.15rem 0;">Pengiriman reguler</h4>
+                        <p style="font-size: 0.8rem; color: #64748B; margin: 0; font-weight: 500;">Estimasi tiba tersedia setelah alamat ditambahkan. Dikirim dari {{ $storeCount }} toko.</p>
+                    </div>
+                </div>
+
+                <div style="text-align: right; flex-shrink: 0;">
+                    <div style="font-size: 1.05rem; font-weight: 800; color: #0F172A;">Rp {{ number_format($shippingFee, 0, ',', '.') }}</div>
+                    <div style="font-size: 0.75rem; color: #64748B; font-weight: 500;">Total ongkos kirim</div>
+                </div>
             </div>
 
         </div>
 
-        <!-- Item Divider Pill -->
-        <div style="text-align: center; margin-bottom: 1rem; position: relative;">
-            <div style="height: 1px; background: #E2E8F0; position: absolute; top: 50%; left: 0; right: 0; z-index: 1;"></div>
-            <span style="position: relative; z-index: 2; background: #FFFFFF; border: 1px solid #E2E8F0; padding: 0.25rem 1rem; border-radius: 20px; font-size: 0.75rem; font-weight: 800; color: #64748B;">
-                {{ count($products) }} Item
-            </span>
-        </div>
+        <!-- RIGHT COLUMN -->
+        <div style="display: flex; flex-direction: column; gap: 1.25rem;">
 
-        <!-- Items Summary List -->
-        <div style="font-size: 0.8rem; color: #64748B; margin-bottom: 1.25rem; text-align: center;">
-            @foreach($products as $index => $p)
-                <span>{{ $p->checkout_qty }}x {{ $p->name }}</span>@if($index < count($products) - 1), @endif
-            @endforeach
-        </div>
+            <!-- Ringkasan Belanja Box -->
+            <div style="background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 24px; padding: 2rem; box-shadow: 0 4px 25px rgba(0,0,0,0.02);">
+                <h2 style="font-size: 1.3rem; font-weight: 800; color: #0F172A; margin: 0 0 1.5rem 0; letter-spacing: -0.3px;">Ringkasan Belanja</h2>
 
-        <!-- Select Payment Method Header -->
-        <div style="background: #E2E8F0; padding: 0.75rem 1.25rem; border-radius: 10px 10px 0 0; font-weight: 800; font-size: 0.85rem; color: #334155; margin-bottom: 0.75rem;">
-            Select Payment Method
-        </div>
-
-        <!-- 2-Column Payment Options Grid -->
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 2rem;">
-
-            <!-- 1. QRIS -->
-            <div class="payment-card selected" onclick="selectPayment(this, 'qris')" style="background: #FFFFFF; border: 2px solid #0F172A; border-radius: 14px; padding: 1.25rem; cursor: pointer; transition: all 0.2s; position: relative;">
-                <input type="radio" name="payment_method" value="qris" checked style="display: none;">
-                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
-                    <span style="font-weight: 900; font-size: 1.1rem; color: #0F172A; letter-spacing: -0.5px;">QRIS</span>
-                    <span style="background: #EEF2FF; color: #4F46E5; font-size: 0.65rem; font-weight: 800; padding: 0.1rem 0.4rem; border-radius: 4px;">INSTANT</span>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; font-size: 0.95rem;">
+                    <span style="color: #64748B; font-weight: 500;">Subtotal ({{ $totalItemsCount }} barang)</span>
+                    <span style="font-weight: 800; color: #0F172A;">Rp {{ number_format($subtotal, 0, ',', '.') }}</span>
                 </div>
-                <div style="font-size: 0.75rem; font-weight: 800; color: #0F172A;">QRIS</div>
-            </div>
 
-            <!-- 2. DANA -->
-            <div class="payment-card" onclick="selectPayment(this, 'dana')" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 1.25rem; cursor: pointer; transition: all 0.2s; position: relative;">
-                <input type="radio" name="payment_method" value="dana" style="display: none;">
-                <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.5rem;">
-                    <div style="width: 18px; height: 18px; background: #108EE9; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #FFF; font-size: 0.65rem; font-weight: 900;">D</div>
-                    <span style="font-weight: 900; font-size: 1rem; color: #108EE9;">DANA</span>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; font-size: 0.95rem;">
+                    <span style="color: #64748B; font-weight: 500;">Ongkos kirim</span>
+                    <span style="font-weight: 800; color: #0F172A;">Rp {{ number_format($shippingFee, 0, ',', '.') }}</span>
                 </div>
-                <div style="font-size: 0.75rem; font-weight: 800; color: #0F172A;">DANA</div>
-            </div>
 
-            <!-- 3. GO-PAY -->
-            <div class="payment-card" onclick="selectPayment(this, 'gopay')" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 1.25rem; cursor: pointer; transition: all 0.2s; position: relative;">
-                <input type="radio" name="payment_method" value="gopay" style="display: none;">
-                <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.5rem;">
-                    <div style="width: 18px; height: 18px; background: #00AED6; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #FFF; font-size: 0.65rem; font-weight: 900;">G</div>
-                    <span style="font-weight: 900; font-size: 1rem; color: #00AED6;">gopay</span>
+                <!-- Promo Badge Box -->
+                <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 0.75rem 1rem; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.6rem; font-size: 0.82rem;">
+                    <i class="fa-solid fa-tag" style="color: {{ $discountAmount > 0 ? '#16A34A' : '#94A3B8' }};"></i>
+                    @if($discountAmount > 0)
+                        <span style="color: #16A34A; font-weight: 700;">Diskon ({{ $voucherCode }}): -Rp {{ number_format($discountAmount, 0, ',', '.') }}</span>
+                    @else
+                        <span style="color: #64748B; font-weight: 500;">Tidak ada diskon aktif</span>
+                    @endif
                 </div>
-                <div style="font-size: 0.75rem; font-weight: 800; color: #0F172A;">GO-PAY</div>
-            </div>
 
-            <!-- 4. Bank Transfers -->
-            <div class="payment-card" onclick="selectPayment(this, 'bank_transfer')" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 1.25rem; cursor: pointer; transition: all 0.2s; position: relative;">
-                <input type="radio" name="payment_method" value="bank_transfer" style="display: none;">
-                <div style="display: flex; gap: 0.25rem; margin-bottom: 0.5rem; flex-wrap: wrap;">
-                    <span style="background: #005CAA; color: #FFF; font-size: 0.55rem; font-weight: 900; padding: 0.15rem 0.3rem; border-radius: 3px;">BCA</span>
-                    <span style="background: #003366; color: #F59E0B; font-size: 0.55rem; font-weight: 900; padding: 0.15rem 0.3rem; border-radius: 3px;">MANDIRI</span>
-                    <span style="background: #00529C; color: #FFF; font-size: 0.55rem; font-weight: 900; padding: 0.15rem 0.3rem; border-radius: 3px;">BRI</span>
-                    <span style="background: #F15A24; color: #FFF; font-size: 0.55rem; font-weight: 900; padding: 0.15rem 0.3rem; border-radius: 3px;">BNI</span>
+                <div style="border-top: 1.5px solid #E2E8F0; padding-top: 1.25rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: baseline;">
+                    <span style="font-size: 1.05rem; font-weight: 700; color: #0F172A;">Total</span>
+                    <span style="font-size: 1.35rem; font-weight: 900; color: #0F172A; letter-spacing: -0.5px;">Rp {{ number_format($finalTotal, 0, ',', '.') }}</span>
                 </div>
-                <div style="font-size: 0.75rem; font-weight: 800; color: #0F172A;">Bank transfers (Indonesia)</div>
+
+                @php
+                    $paymentUrl = route('orders.payment') . '?items=' . urlencode($itemsJson);
+                    if (!empty($voucherCode)) {
+                        $paymentUrl .= '&voucher_code=' . urlencode($voucherCode);
+                    }
+                    $paymentUrl .= '&address=' . urlencode($address);
+                @endphp
+
+                <a href="{{ $paymentUrl }}" id="btn-proceed-payment" 
+                   style="display: block; width: 100%; box-sizing: border-box; background: #000000; color: #FFFFFF; font-weight: 800; font-size: 0.95rem; padding: 0.95rem 1rem; border-radius: 14px; text-decoration: none; text-align: center; transition: all 0.2s; box-shadow: 0 4px 14px rgba(0,0,0,0.15);"
+                   onmouseover="this.style.background='#1E293B'; this.style.transform='translateY(-1px)';"
+                   onmouseout="this.style.background='#000000'; this.style.transform='translateY(0)';">
+                    Pilih metode pembayaran
+                </a>
+
+                <p style="font-size: 0.75rem; color: #94A3B8; text-align: center; margin: 0.85rem 0 0 0; line-height: 1.4;">
+                    Tambahkan alamat penerima sebelum melanjutkan ke pembayaran.
+                </p>
             </div>
 
-            <!-- 5. ShopeePay -->
-            <div class="payment-card" onclick="selectPayment(this, 'shopeepay')" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 1.25rem; cursor: pointer; transition: all 0.2s; position: relative;">
-                <input type="radio" name="payment_method" value="shopeepay" style="display: none;">
-                <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.5rem;">
-                    <i class="fa-solid fa-bag-shopping" style="color: #EE4D2D;"></i>
-                    <span style="font-weight: 900; font-size: 0.95rem; color: #EE4D2D;">ShopeePay</span>
-                </div>
-                <div style="font-size: 0.75rem; font-weight: 800; color: #0F172A;">Shopee Pay(Indonesia)</div>
-            </div>
-
-            <!-- 6. OVO -->
-            <div class="payment-card" onclick="selectPayment(this, 'ovo')" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 1.25rem; cursor: pointer; transition: all 0.2s; position: relative;">
-                <input type="radio" name="payment_method" value="ovo" style="display: none;">
-                <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.5rem;">
-                    <span style="font-weight: 900; font-size: 1.1rem; color: #4C2A86; letter-spacing: 1px;">OVO</span>
-                </div>
-                <div style="font-size: 0.75rem; font-weight: 800; color: #0F172A;">OVO</div>
-            </div>
-
-            <!-- 7. VISA / Mastercard -->
-            <div class="payment-card" onclick="selectPayment(this, 'credit_card')" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 1.25rem; cursor: pointer; transition: all 0.2s; position: relative;">
-                <input type="radio" name="payment_method" value="credit_card" style="display: none;">
-                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
-                    <span style="font-weight: 900; font-size: 0.95rem; color: #1A1F71; font-style: italic;">VISA</span>
-                    <span style="font-weight: 900; font-size: 0.75rem; color: #EB001B;">Mastercard</span>
-                </div>
-                <div style="font-size: 0.75rem; font-weight: 800; color: #0F172A;">Card Payments Indonesia</div>
-            </div>
-
-            <!-- 8. Doku Wallet -->
-            <div class="payment-card" onclick="selectPayment(this, 'doku')" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 1.25rem; cursor: pointer; transition: all 0.2s; position: relative;">
-                <input type="radio" name="payment_method" value="doku" style="display: none;">
-                <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.5rem;">
-                    <span style="background: #ED1C24; color: #FFF; font-weight: 900; font-size: 0.7rem; padding: 0.15rem 0.35rem; border-radius: 4px;">DOKU</span>
-                </div>
-                <div style="font-size: 0.75rem; font-weight: 800; color: #0F172A;">Doku Wallet</div>
-            </div>
-
-            <!-- 9. Indomaret -->
-            <div class="payment-card" onclick="selectPayment(this, 'indomaret')" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 1.25rem; cursor: pointer; transition: all 0.2s; position: relative;">
-                <input type="radio" name="payment_method" value="indomaret" style="display: none;">
-                <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.5rem;">
-                    <span style="background: #005596; color: #FFCC00; font-weight: 900; font-size: 0.7rem; padding: 0.15rem 0.4rem; border-radius: 4px;">Indomaret</span>
-                </div>
-                <div style="font-size: 0.75rem; font-weight: 800; color: #0F172A;">Indomaret</div>
-            </div>
-
-            <!-- 10. PayPal -->
-            <div class="payment-card" onclick="selectPayment(this, 'paypal')" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 1.25rem; cursor: pointer; transition: all 0.2s; position: relative;">
-                <input type="radio" name="payment_method" value="paypal" style="display: none;">
-                <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.5rem;">
-                    <i class="fa-brands fa-paypal fa-lg" style="color: #003087;"></i>
-                    <span style="font-weight: 900; font-size: 1rem; color: #003087; font-style: italic;">PayPal</span>
-                </div>
-                <div style="font-size: 0.75rem; font-weight: 800; color: #0F172A;">PayPal Indonesia</div>
-            </div>
-
-            <!-- 11. LinkAja -->
-            <div class="payment-card" onclick="selectPayment(this, 'linkaja')" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 1.25rem; cursor: pointer; transition: all 0.2s; position: relative;">
-                <input type="radio" name="payment_method" value="linkaja" style="display: none;">
-                <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.5rem;">
-                    <span style="background: #ED1C24; color: #FFF; font-weight: 900; font-size: 0.75rem; padding: 0.15rem 0.4rem; border-radius: 4px;">LinkAja!</span>
-                </div>
-                <div style="font-size: 0.75rem; font-weight: 800; color: #0F172A;">LinkAja</div>
-            </div>
-
-            <!-- 12. Alfamart -->
-            <div class="payment-card" onclick="selectPayment(this, 'alfamart')" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 1.25rem; cursor: pointer; transition: all 0.2s; position: relative;">
-                <input type="radio" name="payment_method" value="alfamart" style="display: none;">
-                <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.5rem;">
-                    <span style="background: #D71921; color: #FFF; font-weight: 900; font-size: 0.75rem; padding: 0.15rem 0.4rem; border-radius: 4px;">Alfamart</span>
-                </div>
-                <div style="font-size: 0.75rem; font-weight: 800; color: #0F172A;">Alfamart</div>
-            </div>
-
-        </div>
-
-        <!-- Total & Submit Button -->
-        <div style="background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 18px; padding: 1.5rem; margin-bottom: 1.5rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
-                <span style="font-size: 0.85rem; font-weight: 700; color: #64748B;">Subtotal Produk:</span>
-                <span style="font-size: 0.95rem; font-weight: 800; color: #0F172A;" id="subtotalDisplay">Rp {{ number_format($totalPrice, 0, ',', '.') }}</span>
-            </div>
-
-            <div id="voucherDiscountRow" style="display: none; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; color: #16A34A;">
-                <span style="font-size: 0.85rem; font-weight: 800; display: flex; align-items: center; gap: 0.35rem;">
-                    <i class="fa-solid fa-tag"></i> Diskon Voucher Promo:
-                </span>
-                <span style="font-size: 0.95rem; font-weight: 900;" id="discountDisplay">- Rp 0</span>
-            </div>
-
-            <div style="height: 1px; background: #E2E8F0; margin: 0.75rem 0;"></div>
-
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+            <!-- Pembayaran di Langkah Berikutnya Info Card -->
+            <div style="background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 20px; padding: 1.25rem 1.5rem; display: flex; align-items: flex-start; gap: 0.85rem;">
+                <i class="fa-regular fa-credit-card" style="font-size: 1.15rem; color: #0F172A; margin-top: 0.15rem;"></i>
                 <div>
-                    <span style="font-size: 0.95rem; font-weight: 800; color: #0F172A; display: block;">Total Pembayaran:</span>
-                    <span style="font-size: 0.72rem; color: #64748B;">Pesanan akan masuk status Processing (Menunggu Pembayaran)</span>
+                    <h4 style="font-size: 0.9rem; font-weight: 800; color: #0F172A; margin: 0 0 0.2rem 0;">Pembayaran di langkah berikutnya</h4>
+                    <p style="font-size: 0.78rem; color: #64748B; margin: 0; line-height: 1.4;">Pilih transfer bank, dompet digital, atau QRIS sesuai kebutuhanmu.</p>
                 </div>
-                <span style="font-size: 1.45rem; font-weight: 900; color: #7C3AED;" id="finalTotalDisplay">Rp {{ number_format($totalPrice, 0, ',', '.') }}</span>
             </div>
 
-            <button type="submit" style="width: 100%; padding: 1.1rem; font-size: 1.05rem; font-weight: 900; color: #FFFFFF; background: linear-gradient(135deg, #0F172A, #1E293B); border: none; border-radius: 14px; cursor: pointer; box-shadow: 0 4px 16px rgba(15,23,42,0.25); transition: all 0.2s;" onmouseover="this.style.opacity='0.95'; this.style.transform='translateY(-1px)';" onmouseout="this.style.opacity='1'; this.style.transform='translateY(0)';">
-                <i class="fa-solid fa-cart-arrow-down" style="color: #22C55E; margin-right: 0.5rem;"></i> Buat Pesanan (Processing)
-            </button>
         </div>
+    </div>
 
-    </form>
+    <!-- Bottom Footnote -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 2.5rem; font-size: 0.8rem; color: #94A3B8; font-weight: 500; flex-wrap: wrap; gap: 0.5rem;">
+        <span>{{ $totalItemsCount }} barang · {{ $storeCount }} toko · Semua kuantitas 1</span>
+        <span>Contoh tampilan checkout — bukan transaksi nyata</span>
+    </div>
 
 </div>
 
+<!-- Modal Edit / Tambah Alamat -->
+<div id="address-modal" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.6); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: #FFFFFF; border-radius: 20px; max-width: 500px; width: 100%; padding: 2rem; box-shadow: 0 20px 40px rgba(0,0,0,0.2);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+            <h3 style="font-size: 1.2rem; font-weight: 800; color: #0F172A; margin: 0;">Ubah Alamat Penerima</h3>
+            <button type="button" onclick="closeAddressModal()" style="background: none; border: none; font-size: 1.25rem; color: #64748B; cursor: pointer;">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div style="margin-bottom: 1rem;">
+            <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #0F172A; margin-bottom: 0.4rem;">Nama Penerima</label>
+            <input type="text" id="modal-recipient-input" value="{{ $recipientName }}" style="width: 100%; box-sizing: border-box; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 0.75rem 1rem; font-size: 0.9rem; font-weight: 600; outline: none;">
+        </div>
+
+        <div style="margin-bottom: 1.5rem;">
+            <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #0F172A; margin-bottom: 0.4rem;">Alamat Lengkap</label>
+            <textarea id="modal-address-input" rows="3" style="width: 100%; box-sizing: border-box; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 0.75rem 1rem; font-size: 0.9rem; font-weight: 600; outline: none; font-family: inherit;">{{ $address }}</textarea>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+            <button type="button" onclick="closeAddressModal()" style="background: #F1F5F9; border: none; border-radius: 10px; padding: 0.7rem 1.25rem; font-weight: 700; font-size: 0.85rem; color: #475569; cursor: pointer;">Batal</button>
+            <button type="button" onclick="saveAddressFromModal()" style="background: #000000; border: none; border-radius: 10px; padding: 0.7rem 1.5rem; font-weight: 800; font-size: 0.85rem; color: #FFFFFF; cursor: pointer;">Simpan Alamat</button>
+        </div>
+    </div>
+</div>
+
+@push('scripts')
 <script>
-    const subtotal = {{ $totalPrice }};
-    const sellerIds = @json($sellerIds);
-
-    function selectPayment(element, value) {
-        document.querySelectorAll('.payment-card').forEach(card => {
-            card.style.border = '1px solid #E2E8F0';
-            card.classList.remove('selected');
-        });
-
-        element.style.border = '2px solid #0F172A';
-        element.classList.add('selected');
-        
-        const radio = element.querySelector('input[type="radio"]');
-        if (radio) {
-            radio.checked = true;
-        }
+    function openAddressModal() {
+        document.getElementById('address-modal').style.display = 'flex';
     }
 
-    function openVoucherInput() {
-        document.getElementById('voucherCodeBox').style.display = 'none';
-        document.getElementById('voucherInputForm').style.display = 'block';
-        document.getElementById('voucherCodeInput').focus();
+    function closeAddressModal() {
+        document.getElementById('address-modal').style.display = 'none';
     }
 
-    function resetVoucher() {
-        document.getElementById('hiddenVoucherCode').value = '';
-        document.getElementById('voucherDiscountRow').style.display = 'none';
-        document.getElementById('finalTotalDisplay').innerText = 'Rp ' + Number(subtotal).toLocaleString('id-ID');
-        document.getElementById('voucherCodeText').innerText = '+ Gunakan Voucher / Kode Promo';
-        document.getElementById('voucherCodeText').style.color = '#0F172A';
-        document.getElementById('voucherInputForm').style.display = 'none';
-        document.getElementById('voucherCodeBox').style.display = 'flex';
-        document.getElementById('voucherMsg').style.display = 'none';
-    }
+    function saveAddressFromModal() {
+        const newName = document.getElementById('modal-recipient-input').value.trim();
+        const newAddress = document.getElementById('modal-address-input').value.trim();
 
-    function applyVoucherCode() {
-        const code = document.getElementById('voucherCodeInput').value.trim();
-        const msgEl = document.getElementById('voucherMsg');
-        const btn = document.getElementById('btnApplyVoucher');
-
-        if (!code) {
-            msgEl.innerText = 'Masukkan kode promo terlebih dahulu.';
-            msgEl.style.color = '#DC2626';
-            msgEl.style.display = 'block';
+        if (!newAddress) {
+            alert('Alamat tidak boleh kosong.');
             return;
         }
 
-        btn.innerText = 'Cek...';
-        btn.disabled = true;
+        document.getElementById('address-display-text').innerText = newAddress;
+        if (newName) {
+            document.getElementById('recipient-name-text').innerText = newName;
+        }
 
-        fetch('{{ route("api.vouchers.check") }}', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': '{{ csrf_token() }}'
-            },
-            body: JSON.stringify({
-                code: code,
-                subtotal: subtotal,
-                seller_ids: sellerIds
-            })
-        })
-        .then(res => res.json())
-        .then(data => {
-            btn.innerText = 'Terapkan';
-            btn.disabled = false;
+        // Update link to payment
+        const btn = document.getElementById('btn-proceed-payment');
+        let currentUrl = new URL(btn.href, window.location.origin);
+        currentUrl.searchParams.set('address', newAddress);
+        btn.href = currentUrl.toString();
 
-            if (data.success) {
-                document.getElementById('hiddenVoucherCode').value = data.code;
-                document.getElementById('voucherDiscountRow').style.display = 'flex';
-                document.getElementById('discountDisplay').innerText = '- Rp ' + Number(data.discount_amount).toLocaleString('id-ID');
-                document.getElementById('finalTotalDisplay').innerText = 'Rp ' + Number(data.final_total).toLocaleString('id-ID');
-                
-                document.getElementById('voucherCodeText').innerHTML = `<span style="color: #16A34A;"><i class="fa-solid fa-circle-check"></i> Voucher <strong>${data.code}</strong> Aktif (Hemat Rp ${Number(data.discount_amount).toLocaleString('id-ID')})</span> <span onclick="event.stopPropagation(); resetVoucher();" style="color: #DC2626; font-size: 0.75rem; text-decoration: underline; margin-left: 0.5rem; cursor: pointer;">Hapus</span>`;
-                
-                document.getElementById('voucherInputForm').style.display = 'none';
-                document.getElementById('voucherCodeBox').style.display = 'flex';
-            } else {
-                msgEl.innerText = data.message;
-                msgEl.style.color = '#DC2626';
-                msgEl.style.display = 'block';
-            }
-        })
-        .catch(err => {
-            btn.innerText = 'Terapkan';
-            btn.disabled = false;
-            msgEl.innerText = 'Gagal memvalidasi voucher. Coba lagi.';
-            msgEl.style.color = '#DC2626';
-            msgEl.style.display = 'block';
-        });
+        closeAddressModal();
     }
 </script>
-
-<style>
-    .payment-card:hover {
-        border-color: #94A3B8 !important;
-    }
-    .payment-card.selected {
-        border-color: #0F172A !important;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.06);
-    }
-</style>
+@endpush
 @endsection

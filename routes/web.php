@@ -28,7 +28,9 @@ Route::get('/product/{slug}', [ProductController::class, 'show'])->name('product
 Route::get('/shop/{userId}', [SellerController::class, 'showStore'])->name('shop.store');
 
 Route::get('/checkout', [OrderController::class, 'checkout'])->name('orders.checkout');
+Route::get('/checkout/payment', [OrderController::class, 'payment'])->name('orders.payment');
 Route::post('/checkout', [OrderController::class, 'store'])->name('orders.store');
+Route::get('/orders/success/{orderNumber}', [OrderController::class, 'success'])->name('orders.success');
 Route::post('/api/vouchers/check', [OrderController::class, 'checkVoucher'])->name('api.vouchers.check');
 Route::get('/orders/history', [OrderController::class, 'history'])->name('orders.history');
 Route::post('/orders/{order}/pay', [OrderController::class, 'pay'])->name('orders.pay');

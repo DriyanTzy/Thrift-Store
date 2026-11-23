@@ -25,47 +25,117 @@ class OrderController extends Controller
     ) {}
 
     /**
-     * Tampilkan halaman checkout
+     * Tampilkan halaman checkout (Step 1)
      */
     public function checkout(Request $request): View|RedirectResponse
     {
+        $data = $this->resolveCheckoutData($request);
+        if ($data instanceof RedirectResponse) {
+            return $data;
+        }
+
+        return view('orders.checkout', $data);
+    }
+
+    /**
+     * Tampilkan halaman metode pembayaran (Step 2)
+     */
+    public function payment(Request $request): View|RedirectResponse
+    {
+        $data = $this->resolveCheckoutData($request);
+        if ($data instanceof RedirectResponse) {
+            return $data;
+        }
+
+        return view('orders.payment', $data);
+    }
+
+    /**
+     * Helper untuk menyelesaikan data checkout & payment
+     */
+    private function resolveCheckoutData(Request $request): array|RedirectResponse
+    {
         $playerTag = $request->query('player_tag') ?? (auth()->check() ? auth()->user()->player_tag ?? auth()->user()->email : 'user@gmail.com');
+        $address = $request->query('address') ?? (auth()->check() ? auth()->user()->address ?? 'Jalan nangka-Gang Haji solehNO12' : 'Jalan nangka-Gang Haji solehNO12');
+        $recipientName = auth()->check() ? auth()->user()->name : 'adly zaky ammar';
 
         // Single product fallback or multiple items from cart
         $productId = $request->query('product_id');
         $cartData = $request->query('items');
 
         $products = [];
-        $totalPrice = 0;
+        $subtotal = 0;
 
         if ($productId) {
-            $product = Product::with('user')->findOrFail($productId);
+            $product = Product::with(['user', 'images', 'category'])->findOrFail($productId);
             if (! $product->isAvailable()) {
                 return redirect()->route('products.show', $product->slug)->with('error', 'Maaf, stok barang "'.$product->name.'" sedang habis dan tidak dapat dipesan.');
             }
             $product->checkout_qty = 1;
             $products[] = $product;
-            $totalPrice = $product->price;
+            $subtotal = $product->price;
         } elseif ($cartData) {
             $items = json_decode($cartData, true) ?? [];
             foreach ($items as $item) {
                 if (isset($item['id'])) {
-                    $p = Product::with('user')->find($item['id']);
+                    $p = Product::with(['user', 'images', 'category'])->find($item['id']);
                     if ($p && $p->isAvailable()) {
                         $desiredQty = max(1, intval($item['qty'] ?? 1));
                         $p->checkout_qty = min($desiredQty, $p->stock);
                         $products[] = $p;
-                        $totalPrice += ($p->price * $p->checkout_qty);
+                        $subtotal += ($p->price * $p->checkout_qty);
                     }
                 }
             }
         }
 
         if (empty($products)) {
-            return redirect('/')->with('error', 'Keranjang belanja Anda kosong atau item yang dipilih sedang kehabisan stok.');
+            return redirect()->route('cart.index')->with('error', 'Keranjang belanja Anda kosong atau item yang dipilih sedang kehabisan stok.');
         }
 
-        return view('orders.checkout', compact('products', 'totalPrice', 'playerTag'));
+        // Group by store
+        $groupedProducts = [];
+        foreach ($products as $p) {
+            $storeName = $p->user->store_name ?? $p->user->name ?? 'Ruang Lemari Store';
+            if (! isset($groupedProducts[$storeName])) {
+                $groupedProducts[$storeName] = [];
+            }
+            $groupedProducts[$storeName][] = $p;
+        }
+
+        $shippingFee = 12000;
+        $totalItemsCount = array_sum(array_map(fn ($p) => $p->checkout_qty, $products));
+        $storeCount = count($groupedProducts);
+
+        // Voucher discount calculation
+        $voucherCode = trim($request->query('voucher_code', ''));
+        $discountAmount = 0;
+        if (! empty($voucherCode)) {
+            $sellerIds = array_values(array_filter(array_unique(array_map(fn ($p) => $p->user_id, $products))));
+            $checkRes = $this->voucherValidationService->check($voucherCode, $subtotal, $sellerIds);
+            if ($checkRes['success']) {
+                $discountAmount = $checkRes['discount_amount'];
+            }
+        }
+
+        $finalTotal = max(0, $subtotal + $shippingFee - $discountAmount);
+        $itemsJson = json_encode(array_map(fn ($p) => ['id' => $p->id, 'qty' => $p->checkout_qty], $products));
+
+        return compact(
+            'products',
+            'groupedProducts',
+            'storeCount',
+            'totalItemsCount',
+            'subtotal',
+            'shippingFee',
+            'voucherCode',
+            'discountAmount',
+            'finalTotal',
+            'playerTag',
+            'address',
+            'recipientName',
+            'itemsJson'
+        );
     }
 
     /**
@@ -110,12 +180,70 @@ class OrderController extends Controller
                 session()->push('guest_order_ids', $order->id);
             }
 
-            return redirect()->route('orders.history')
+            // Simpan alamat ke user profile jika ada
+            if (auth()->check() && $request->filled('address')) {
+                auth()->user()->update(['address' => $request->address]);
+            }
+
+            return redirect()->route('orders.success', $order->order_number)
                 ->with('clear_cart', true)
-                ->with('success', 'Pesanan #'.$order->order_number.' berhasil dibuat dan masuk tahap Processing (Menunggu Pembayaran). Selesaikan pembayaran atau batalkan pesanan di menu riwayat.');
+                ->with('success', 'Pesanan #'.$order->order_number.' berhasil dibuat!');
         } catch (InvalidArgumentException $e) {
             return back()->with('error', $e->getMessage());
         }
+    }
+
+    /**
+     * Tampilkan halaman pembayaran berhasil (Step 3: Selesai)
+     */
+    public function success(string $orderNumber): View
+    {
+        $order = Order::where('order_number', $orderNumber)
+            ->with(['items.product.images', 'items.product.category', 'items.product.user', 'user'])
+            ->firstOrFail();
+
+        // Group items by store
+        $groupedItems = [];
+        foreach ($order->items as $item) {
+            $storeName = $item->product?->user?->store_name ?? $item->product?->user?->name ?? 'Ruang Lemari Store';
+            if (! isset($groupedItems[$storeName])) {
+                $groupedItems[$storeName] = [];
+            }
+            $groupedItems[$storeName][] = $item;
+        }
+
+        $storeCount = count($groupedItems);
+        $totalItemsCount = $order->items->sum('quantity');
+        $shippingFee = 12000;
+        $subtotal = $order->items->sum('subtotal');
+
+        $paymentMethodNames = [
+            'bca_va' => 'BCA Virtual Account',
+            'bca' => 'BCA Virtual Account',
+            'mandiri_va' => 'Mandiri Virtual Account',
+            'mandiri' => 'Mandiri Virtual Account',
+            'dompet_digital' => 'Dompet digital',
+            'ewallet' => 'Dompet digital',
+            'dana' => 'Dompet digital (DANA)',
+            'gopay' => 'Dompet digital (GoPay)',
+            'ovo' => 'Dompet digital (OVO)',
+            'qris' => 'QRIS',
+            'shopeepay' => 'ShopeePay',
+            'bank_transfer' => 'Bank Transfer',
+            'credit_card' => 'Kartu Kredit / Debit',
+        ];
+
+        $paymentMethodName = $paymentMethodNames[strtolower($order->payment_method)] ?? strtoupper($order->payment_method);
+
+        return view('orders.success', compact(
+            'order',
+            'groupedItems',
+            'storeCount',
+            'totalItemsCount',
+            'shippingFee',
+            'subtotal',
+            'paymentMethodName'
+        ));
     }
 
     /**
@@ -227,7 +355,7 @@ class OrderController extends Controller
     public function receipt(string $orderNumber): View
     {
         $order = Order::where('order_number', $orderNumber)
-            ->with(['items.product.category', 'items.product.user', 'user'])
+            ->with(['items.product.category', 'items.product.user', 'items.product.images', 'user'])
             ->firstOrFail();
 
         return view('orders.receipt', compact('order'));

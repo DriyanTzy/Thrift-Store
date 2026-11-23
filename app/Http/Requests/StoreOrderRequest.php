@@ -21,6 +21,8 @@ class StoreOrderRequest extends FormRequest
             'player_tag' => 'required|string|min:3',
             'payment_method' => 'required|string',
             'voucher_code' => 'nullable|string',
+            'address' => 'nullable|string',
+            'shipping_fee' => 'nullable|numeric',
         ];
     }
 }

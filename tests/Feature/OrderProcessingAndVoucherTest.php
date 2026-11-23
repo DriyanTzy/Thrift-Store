@@ -69,7 +69,8 @@ class OrderProcessingAndVoucherTest extends TestCase
             'payment_method' => 'qris',
         ]);
 
-        $response->assertRedirect(route('orders.history'));
+        $order = Order::latest()->first();
+        $response->assertRedirect(route('orders.success', $order->order_number));
         $this->assertDatabaseHas('orders', [
             'user_id' => $this->buyer->id,
             'payment_status' => 'pending',
@@ -254,5 +255,56 @@ class OrderProcessingAndVoucherTest extends TestCase
         $response->assertSee('Menunggu Finishing');
         $response->assertSee('Terdapat 1 Pesanan Menunggu Finishing Pembayaran');
         $response->assertSee('Rp 200.000');
+    }
+
+    public function test_cart_and_checkout_flow_pages_render_successfully(): void
+    {
+        $this->actingAs($this->buyer);
+
+        // 1. Cart Page
+        $response = $this->get(route('cart.index'));
+        $response->assertOk();
+        $response->assertSee('Keranjang');
+        $response->assertSee('Ringkasan Belanja');
+
+        // 2. Checkout Step 1 Page
+        $itemsJson = json_encode([['id' => $this->product->id, 'qty' => 1]]);
+        $response = $this->get(route('orders.checkout', ['items' => $itemsJson]));
+        $response->assertOk();
+        $response->assertSee('Checkout');
+        $response->assertSee('Alamat penerima');
+        $response->assertSee('Pilih metode pembayaran');
+
+        // 3. Payment Method Step 2 Page
+        $response = $this->get(route('orders.payment', ['items' => $itemsJson]));
+        $response->assertOk();
+        $response->assertSee('Metode Pembayaran');
+        $response->assertSee('BCA Virtual Account');
+        $response->assertSee('Bayar Rp');
+
+        // 4. Order Success Step 3 Page
+        $order = Order::create([
+            'order_number' => 'RP-SUCCESS-001',
+            'user_id' => $this->buyer->id,
+            'player_tag' => 'buyer@test.test',
+            'total_price' => 200000,
+            'payment_method' => 'bca_va',
+            'payment_status' => 'pending',
+            'order_status' => 'processing',
+        ]);
+        OrderItem::create([
+            'order_id' => $order->id,
+            'product_id' => $this->product->id,
+            'product_name' => $this->product->name,
+            'price' => 200000,
+            'quantity' => 1,
+            'subtotal' => 200000,
+        ]);
+
+        $response = $this->get(route('orders.success', $order->order_number));
+        $response->assertOk();
+        $response->assertSee('Pembayaran Berhasil');
+        $response->assertSee('Pembayaran berhasil dikonfirmasi');
+        $response->assertSee('BCA Virtual Account');
     }
 }
