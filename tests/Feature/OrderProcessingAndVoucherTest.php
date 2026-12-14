@@ -230,6 +230,23 @@ class OrderProcessingAndVoucherTest extends TestCase
         $this->assertEquals('Outerwear Vintage Updated', $updatedCat->name);
         $this->assertNotNull($updatedCat->image);
         Storage::disk('public')->assertExists($updatedCat->image);
+
+        // Gambar kategori yang diupload harus tampil di halaman storefront utama
+        $storefront = $this->get(route('products.index'));
+        $storefront->assertOk();
+        $storefront->assertSee('storage/'.$updatedCat->image);
+
+        // Hapus gambar kategori -> kembali ke ikon default
+        $oldImage = $updatedCat->image;
+        $removeResponse = $this->put(route('admin.categories.update', $this->category->id), [
+            'name' => 'Outerwear Vintage Updated',
+            'remove_image' => '1',
+        ]);
+        $removeResponse->assertRedirect(route('admin.categories.index'));
+
+        $revertedCat = $this->category->fresh();
+        $this->assertNull($revertedCat->image);
+        Storage::disk('public')->assertMissing($oldImage);
     }
 
     public function test_payment_information_shows_normal_and_pending_finishing_counts(): void
@@ -308,5 +325,63 @@ class OrderProcessingAndVoucherTest extends TestCase
         $response->assertSee('Pembayaran Berhasil');
         $response->assertSee('Pembayaran berhasil dikonfirmasi');
         $response->assertSee('BCA Virtual Account');
+    }
+
+    public function test_seller_voucher_and_item_only_discount_never_deducts_shipping(): void
+    {
+        $cheapProduct = Product::create([
+            'category_id' => $this->category->id,
+            'user_id' => $this->seller->id,
+            'name' => 'Kaos Polo Thrift',
+            'slug' => 'kaos-polo-thrift',
+            'price' => 40000,
+            'stock' => 3,
+            'is_active' => true,
+        ]);
+
+        Voucher::create([
+            'code' => 'SELLER50',
+            'name' => 'Voucher Toko 50K',
+            'type' => 'seller',
+            'user_id' => $this->seller->id,
+            'discount_type' => 'fixed',
+            'discount_value' => 50000,
+            'min_spend' => 10000,
+            'quota' => 5,
+            'is_active' => true,
+        ]);
+
+        // 1. Cek via AJAX dengan product_ids (tanpa seller_ids eksplisit) -> harus tetap valid & diskon 40.000
+        $checkResponse = $this->postJson(route('api.vouchers.check'), [
+            'code' => 'SELLER50',
+            'subtotal' => 40000,
+            'product_ids' => [$cheapProduct->id],
+        ]);
+        $checkResponse->assertOk()
+            ->assertJson([
+                'success' => true,
+                'discount_amount' => 40000,
+                'final_total' => 0,
+            ]);
+
+        // 2. Checkout dengan ongkir Rp 12.000 -> total_price harus Rp 12.000 (diskon hanya potong barang 40rb, tidak potong ongkir)
+        $this->actingAs($this->buyer);
+        $this->post(route('orders.store'), [
+            'items' => json_encode([['id' => $cheapProduct->id, 'qty' => 1]]),
+            'player_tag' => 'buyer@test.test',
+            'payment_method' => 'qris',
+            'voucher_code' => 'SELLER50',
+            'shipping_courier' => 'JNE Express',
+            'shipping_service' => 'REG (Reguler)',
+            'shipping_cost' => 12000,
+        ]);
+
+        $this->assertDatabaseHas('orders', [
+            'user_id' => $this->buyer->id,
+            'voucher_code' => 'SELLER50',
+            'discount_amount' => 40000,
+            'shipping_cost' => 12000,
+            'total_price' => 12000,
+        ]);
     }
 }

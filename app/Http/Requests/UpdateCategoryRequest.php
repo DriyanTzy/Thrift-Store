@@ -22,6 +22,7 @@ class UpdateCategoryRequest extends FormRequest
             'banner_color' => 'nullable|string|max:50',
             'icon' => 'nullable|string',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp,svg|max:2048',
+            'remove_image' => 'nullable|boolean',
         ];
     }
 }

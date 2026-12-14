@@ -319,7 +319,7 @@
 
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; font-size: 0.95rem; padding-top: 0.65rem; border-top: 1px dashed #E2E8F0;">
                         <span style="color: #0F172A; font-weight: 700;">Subtotal + Ongkir</span>
-                        <span style="font-weight: 800; color: #0F172A;">Rp {{ number_format($subtotal + $shippingFee, 0, ',', '.') }}</span>
+                        <span style="font-weight: 800; color: #0F172A;">Rp {{ number_format(max(0, $subtotal - $discountAmount) + $shippingFee, 0, ',', '.') }}</span>
                     </div>
 
                     <!-- Promo Badge Box -->

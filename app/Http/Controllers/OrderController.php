@@ -115,18 +115,18 @@ class OrderController extends Controller
         $totalItemsCount = array_sum(array_map(fn ($p) => $p->checkout_qty, $products));
         $storeCount = count($groupedProducts);
 
-        // Voucher discount calculation
+        // Voucher discount calculation (hanya memotong harga barang, tidak memotong ongkir)
         $voucherCode = trim($request->query('voucher_code', ''));
         $discountAmount = 0;
         if (! empty($voucherCode)) {
             $sellerIds = array_values(array_filter(array_unique(array_map(fn ($p) => $p->user_id, $products))));
             $checkRes = $this->voucherValidationService->check($voucherCode, $subtotal, $sellerIds);
             if ($checkRes['success']) {
-                $discountAmount = $checkRes['discount_amount'];
+                $discountAmount = min((float) $checkRes['discount_amount'], (float) $subtotal);
             }
         }
 
-        $finalTotal = max(0, $subtotal + $shippingFee - $discountAmount);
+        $finalTotal = max(0, $subtotal - $discountAmount) + $shippingFee;
         $itemsJson = json_encode(array_map(fn ($p) => ['id' => $p->id, 'qty' => $p->checkout_qty], $products));
 
         return compact(
@@ -157,7 +157,18 @@ class OrderController extends Controller
     {
         $code = trim($request->input('code', ''));
         $subtotal = floatval($request->input('subtotal', 0));
-        $sellerIds = (array) $request->input('seller_ids', []);
+        $sellerIds = array_values(array_filter((array) $request->input('seller_ids', [])));
+        $productIds = array_values(array_filter((array) $request->input('product_ids', [])));
+
+        if (! empty($productIds)) {
+            $dbSellerIds = Product::whereIn('id', $productIds)
+                ->whereNotNull('user_id')
+                ->pluck('user_id')
+                ->unique()
+                ->values()
+                ->all();
+            $sellerIds = array_values(array_unique(array_merge($sellerIds, $dbSellerIds)));
+        }
 
         if (empty($code)) {
             return response()->json(['success' => false, 'message' => 'Masukkan kode voucher terlebih dahulu.']);

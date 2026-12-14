@@ -63,7 +63,7 @@ class VoucherValidationService
     {
         try {
             $voucher = $this->validate($code, $subtotal, $sellerIds);
-            $discount = $voucher->calculateDiscount($subtotal);
+            $discount = min($subtotal, $voucher->calculateDiscount($subtotal, $sellerIds));
             $finalTotal = max(0, $subtotal - $discount);
 
             return [

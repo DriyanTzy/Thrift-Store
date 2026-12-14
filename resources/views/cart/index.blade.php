@@ -93,7 +93,12 @@
 
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; font-size: 0.95rem;">
                 <span id="subtotal-label" style="color: #64748B; font-weight: 500;">Subtotal (0 barang)</span>
-                <span id="subtotal-value" style="font-weight: 800; color: #000000; display: none;">Rp 0</span>
+                <span id="subtotal-value" style="font-weight: 800; color: #000000;">Rp 0</span>
+            </div>
+
+            <div id="cart-discount-row" style="display: none; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; font-size: 0.92rem;">
+                <span id="cart-discount-label" style="color: #16A34A; font-weight: 700;">Diskon Barang</span>
+                <span id="cart-discount-value" style="font-weight: 800; color: #16A34A;">-Rp 0</span>
             </div>
 
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; font-size: 0.95rem;">
@@ -194,10 +199,30 @@
         summaryText.innerText = `${cart.length} produk dari ${storeCount} toko`;
         subtotalLabel.innerText = `Subtotal (${totalSelectedQty} barang)`;
 
+        const subtotalValueEl = document.getElementById('subtotal-value');
+        if (subtotalValueEl) {
+            subtotalValueEl.innerText = formatRupiah(totalSelectedPrice);
+        }
+
+        const effectiveDiscount = Math.min(appliedDiscount, totalSelectedPrice);
+        const discountRowEl = document.getElementById('cart-discount-row');
+        const discountLabelEl = document.getElementById('cart-discount-label');
+        const discountValueEl = document.getElementById('cart-discount-value');
+        if (discountRowEl && discountLabelEl && discountValueEl) {
+            if (effectiveDiscount > 0 && appliedVoucherCode) {
+                discountRowEl.style.display = 'flex';
+                discountLabelEl.innerText = `Diskon Barang (${appliedVoucherCode})`;
+                discountValueEl.innerText = '-' + formatRupiah(effectiveDiscount);
+            } else {
+                discountRowEl.style.display = 'none';
+            }
+        }
+
         const currentShipping = totalSelectedQty > 0 ? SHIPPING_COST : 0;
         shippingValue.innerText = formatRupiah(currentShipping);
 
-        const finalTotal = Math.max(0, totalSelectedPrice + currentShipping - appliedDiscount);
+        const discountedSubtotal = Math.max(0, totalSelectedPrice - effectiveDiscount);
+        const finalTotal = discountedSubtotal + currentShipping;
         totalValue.innerText = formatRupiah(finalTotal);
 
         if (bottomStats) {
@@ -289,6 +314,7 @@
         const selected = cart.filter(i => i.selected);
         const subtotal = selected.reduce((acc, i) => acc + (i.price * i.qty), 0);
         const sellerIds = selected.map(i => i.seller_id).filter(Boolean);
+        const productIds = selected.map(i => i.id).filter(Boolean);
 
         fetch("{{ route('api.vouchers.check') }}", {
             method: 'POST',
@@ -296,7 +322,7 @@
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': '{{ csrf_token() }}'
             },
-            body: JSON.stringify({ code: code, subtotal: subtotal, seller_ids: sellerIds })
+            body: JSON.stringify({ code: code, subtotal: subtotal, seller_ids: sellerIds, product_ids: productIds })
         })
         .then(r => r.json())
         .then(res => {

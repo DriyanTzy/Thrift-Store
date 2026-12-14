@@ -13,6 +13,16 @@
     </div>
 
     <div class="admin-card" style="border-radius: 16px;">
+        @if($errors->any())
+            <div style="background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C; padding: 0.75rem 1rem; border-radius: 10px; margin-bottom: 1.25rem; font-size: 0.85rem;">
+                <ul style="margin: 0; padding-left: 1.1rem;">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
         <form action="{{ route('admin.categories.store') }}" method="POST" enctype="multipart/form-data">
             @csrf
 

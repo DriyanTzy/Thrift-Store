@@ -18,6 +18,6 @@ class PercentageDiscountStrategy implements DiscountStrategy
             $discount = $maxDiscount;
         }
 
-        return max(0, $discount);
+        return max(0, min($discount, $subtotal));
     }
 }

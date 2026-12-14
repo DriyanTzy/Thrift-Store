@@ -237,6 +237,29 @@
                     <span style="font-weight: 800; color: #0F172A;">Rp {{ number_format($subtotal, 0, ',', '.') }}</span>
                 </div>
 
+                <!-- Promo Badge Box + Input Voucher Langsung di Checkout -->
+                <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 0.75rem 1rem; margin-bottom: 0.85rem;">
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <i class="fa-solid fa-tag" id="checkout-voucher-icon" style="color: {{ $discountAmount > 0 ? '#16A34A' : '#94A3B8' }};"></i>
+                        <input type="text" id="checkout-voucher-input" value="{{ $voucherCode }}" placeholder="Masukkan kode voucher" style="flex: 1; border: none; background: transparent; font-size: 0.85rem; font-weight: 700; color: #0F172A; outline: none; text-transform: uppercase;">
+                        <button type="button" onclick="applyCheckoutVoucher()" style="background: #0F172A; color: #FFFFFF; border: none; border-radius: 8px; padding: 0.35rem 0.75rem; font-size: 0.75rem; font-weight: 800; cursor: pointer;">
+                            Pakai
+                        </button>
+                    </div>
+                    <div id="checkout-voucher-status" style="font-size: 0.78rem; margin-top: 0.45rem; {{ $discountAmount > 0 ? 'color: #16A34A; font-weight: 700;' : 'color: #64748B; font-weight: 500;' }}">
+                        @if($discountAmount > 0)
+                            Diskon Barang ({{ $voucherCode }}): -Rp {{ number_format($discountAmount, 0, ',', '.') }}
+                        @else
+                            Tidak ada diskon aktif (khusus harga barang)
+                        @endif
+                    </div>
+                </div>
+
+                <div id="checkout-discounted-subtotal-row" style="display: {{ $discountAmount > 0 ? 'flex' : 'none' }}; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; font-size: 0.92rem;">
+                    <span style="color: #16A34A; font-weight: 700;">Subtotal Setelah Diskon</span>
+                    <span id="summary-discounted-subtotal" style="font-weight: 800; color: #16A34A;">Rp {{ number_format(max(0, $subtotal - $discountAmount), 0, ',', '.') }}</span>
+                </div>
+
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; font-size: 0.95rem;">
                     <div>
                         <span style="color: #64748B; font-weight: 500;">Ongkos kirim</span>
@@ -249,17 +272,7 @@
 
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; font-size: 0.95rem; padding-top: 0.65rem; border-top: 1px dashed #E2E8F0;">
                     <span style="color: #0F172A; font-weight: 700;">Subtotal + Ongkir</span>
-                    <span id="summary-subtotal-with-shipping" style="font-weight: 800; color: #0F172A;">Rp {{ number_format($subtotal + $shippingFee, 0, ',', '.') }}</span>
-                </div>
-
-                <!-- Promo Badge Box -->
-                <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 0.75rem 1rem; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.6rem; font-size: 0.82rem;">
-                    <i class="fa-solid fa-tag" style="color: {{ $discountAmount > 0 ? '#16A34A' : '#94A3B8' }};"></i>
-                    @if($discountAmount > 0)
-                        <span style="color: #16A34A; font-weight: 700;">Diskon ({{ $voucherCode }}): -Rp {{ number_format($discountAmount, 0, ',', '.') }}</span>
-                    @else
-                        <span style="color: #64748B; font-weight: 500;">Tidak ada diskon aktif</span>
-                    @endif
+                    <span id="summary-subtotal-with-shipping" style="font-weight: 800; color: #0F172A;">Rp {{ number_format(max(0, $subtotal - $discountAmount) + $shippingFee, 0, ',', '.') }}</span>
                 </div>
 
                 <div style="border-top: 1.5px solid #E2E8F0; padding-top: 1.25rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: baseline;">
@@ -370,10 +383,102 @@
 
     let subtotalValue = {{ (float) $subtotal }};
     let discountValue = {{ (float) $discountAmount }};
+    let currentShippingCost = {{ (float) $shippingFee }};
     let selectedCourierCode = '{{ $selectedCourier['code'] ?? 'jne' }}';
+    const checkoutProductIds = @json(array_values(array_map(fn ($p) => $p->id, $products)));
+    const checkoutSellerIds = @json(array_values(array_filter(array_unique(array_map(fn ($p) => $p->user_id, $products)))));
+
+    function recalculateCheckoutSummary() {
+        const effectiveDiscount = Math.min(discountValue, subtotalValue);
+        const discountedSubtotal = Math.max(0, subtotalValue - effectiveDiscount);
+        const newTotal = discountedSubtotal + currentShippingCost;
+
+        const discountedRow = document.getElementById('checkout-discounted-subtotal-row');
+        const discountedEl = document.getElementById('summary-discounted-subtotal');
+        if (discountedRow && discountedEl) {
+            if (effectiveDiscount > 0) {
+                discountedRow.style.display = 'flex';
+                discountedEl.innerText = 'Rp ' + discountedSubtotal.toLocaleString('id-ID');
+            } else {
+                discountedRow.style.display = 'none';
+            }
+        }
+
+        const subtotalWithShippingEl = document.getElementById('summary-subtotal-with-shipping');
+        if (subtotalWithShippingEl) {
+            subtotalWithShippingEl.innerText = 'Rp ' + newTotal.toLocaleString('id-ID');
+        }
+
+        document.getElementById('summary-final-total').innerText = 'Rp ' + newTotal.toLocaleString('id-ID');
+    }
+
+    function applyCheckoutVoucher() {
+        const input = document.getElementById('checkout-voucher-input');
+        const statusEl = document.getElementById('checkout-voucher-status');
+        const iconEl = document.getElementById('checkout-voucher-icon');
+        const code = input ? input.value.trim() : '';
+
+        if (!code) {
+            discountValue = 0;
+            statusEl.style.color = '#64748B';
+            statusEl.innerText = 'Tidak ada diskon aktif (khusus harga barang)';
+            if (iconEl) iconEl.style.color = '#94A3B8';
+            recalculateCheckoutSummary();
+
+            const btn = document.getElementById('btn-proceed-payment');
+            let currentUrl = new URL(btn.href, window.location.origin);
+            currentUrl.searchParams.delete('voucher_code');
+            btn.href = currentUrl.toString();
+            return;
+        }
+
+        fetch("{{ route('api.vouchers.check') }}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            },
+            body: JSON.stringify({
+                code: code,
+                subtotal: subtotalValue,
+                seller_ids: checkoutSellerIds,
+                product_ids: checkoutProductIds
+            })
+        })
+        .then(r => r.json())
+        .then(res => {
+            const data = res.data || res;
+            const btn = document.getElementById('btn-proceed-payment');
+            let currentUrl = new URL(btn.href, window.location.origin);
+
+            if (data.success) {
+                discountValue = Math.min(Number(data.discount_amount || 0), subtotalValue);
+                statusEl.style.color = '#16A34A';
+                statusEl.style.fontWeight = '700';
+                statusEl.innerText = 'Diskon Barang (' + data.code + '): -Rp ' + discountValue.toLocaleString('id-ID');
+                if (iconEl) iconEl.style.color = '#16A34A';
+                currentUrl.searchParams.set('voucher_code', data.code);
+            } else {
+                discountValue = 0;
+                statusEl.style.color = '#EF4444';
+                statusEl.style.fontWeight = '700';
+                statusEl.innerText = data.message || 'Kode voucher tidak valid.';
+                if (iconEl) iconEl.style.color = '#EF4444';
+                currentUrl.searchParams.delete('voucher_code');
+            }
+
+            btn.href = currentUrl.toString();
+            recalculateCheckoutSummary();
+        })
+        .catch(() => {
+            statusEl.style.color = '#EF4444';
+            statusEl.innerText = 'Gagal memverifikasi kode voucher.';
+        });
+    }
 
     function selectCourier(code, name, service, cost) {
         selectedCourierCode = code;
+        currentShippingCost = Number(cost);
 
         // Update cards style
         document.querySelectorAll('.courier-choice-card').forEach(card => {
@@ -393,16 +498,9 @@
 
         // Update display text
         document.getElementById('summary-courier-name').innerText = name + ' (' + service + ')';
-        document.getElementById('summary-shipping-fee').innerText = 'Rp ' + cost.toLocaleString('id-ID');
+        document.getElementById('summary-shipping-fee').innerText = 'Rp ' + currentShippingCost.toLocaleString('id-ID');
 
-        const subtotalWithShipping = subtotalValue + cost;
-        const subtotalWithShippingEl = document.getElementById('summary-subtotal-with-shipping');
-        if (subtotalWithShippingEl) {
-            subtotalWithShippingEl.innerText = 'Rp ' + subtotalWithShipping.toLocaleString('id-ID');
-        }
-
-        const newTotal = Math.max(0, subtotalWithShipping - discountValue);
-        document.getElementById('summary-final-total').innerText = 'Rp ' + newTotal.toLocaleString('id-ID');
+        recalculateCheckoutSummary();
 
         // Update button URL
         const btn = document.getElementById('btn-proceed-payment');

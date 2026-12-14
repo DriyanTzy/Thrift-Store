@@ -37,6 +37,11 @@ class CategoryService
                 Storage::disk('public')->delete($category->image);
             }
             $attributes['image'] = $dto->image->store('categories', 'public');
+        } elseif ($dto->removeImage) {
+            if ($category->image && Storage::disk('public')->exists($category->image)) {
+                Storage::disk('public')->delete($category->image);
+            }
+            $attributes['image'] = null;
         }
 
         $category->update($attributes);

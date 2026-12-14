@@ -72,9 +72,10 @@ class OrderProcessingService
             $costAmount = $shippingCost !== null ? (float) $shippingCost : (float) $courierInfo['cost'];
             $trackingNumber = ShippingService::generateTrackingNumber($courierInfo['code']);
 
-            // Validasi & terapkan voucher
+            // Validasi & terapkan voucher (hanya memotong harga barang, tidak memotong ongkir)
             [$discountAmount, $resolvedCode] = $this->applyVoucher($voucherCode, $subtotal, $sellerIds);
-            $finalPrice = max(0, $subtotal + $costAmount - $discountAmount);
+            $discountAmount = min($discountAmount, $subtotal);
+            $finalPrice = max(0, $subtotal - $discountAmount) + $costAmount;
 
             // Potong stok & catat ke ledger
             foreach ($orderItems as $item) {

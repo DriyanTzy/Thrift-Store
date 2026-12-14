@@ -10,7 +10,8 @@ readonly class CategoryDTO
         public string $name,
         public ?string $bannerColor = null,
         public ?string $icon = null,
-        public ?UploadedFile $image = null
+        public ?UploadedFile $image = null,
+        public bool $removeImage = false
     ) {}
 
     /**
@@ -22,7 +23,8 @@ readonly class CategoryDTO
             name: (string) $data['name'],
             bannerColor: $data['banner_color'] ?? null,
             icon: $data['icon'] ?? null,
-            image: $image
+            image: $image,
+            removeImage: (bool) ($data['remove_image'] ?? false)
         );
     }
 

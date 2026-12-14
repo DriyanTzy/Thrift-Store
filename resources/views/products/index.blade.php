@@ -412,8 +412,12 @@
 
         @foreach($categories as $category)
             <div class="thrift-category-card" data-cat-slug="{{ $category->slug }}" onclick="filterCategory('{{ $category->slug }}', this)">
-                <div class="thrift-category-icon">
-                    {!! renderCategoryIcon($category->slug, $category->icon) !!}
+                <div class="thrift-category-icon" style="overflow: hidden;">
+                    @if($category->image)
+                        <img src="{{ asset('storage/' . $category->image) }}" alt="{{ $category->name }}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 12px;">
+                    @else
+                        {!! renderCategoryIcon($category->slug, $category->icon) !!}
+                    @endif
                 </div>
                 <div class="thrift-category-name">{{ $category->name }}</div>
             </div>

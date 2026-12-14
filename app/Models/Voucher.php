@@ -92,10 +92,16 @@ class Voucher extends Model
 
     /**
      * Hitung diskon via Strategy Pattern melalui DiscountType enum.
+     *
+     * @param  array<int>|int|null  $sellerIds
      */
-    public function calculateDiscount(float $subtotal, ?int $sellerId = null): float
+    public function calculateDiscount(float $subtotal, array|int|null $sellerIds = null): float
     {
-        if (! $this->isValidFor($subtotal, $sellerId ? [$sellerId] : [])) {
+        $resolvedSellerIds = is_array($sellerIds)
+            ? $sellerIds
+            : ($sellerIds !== null ? [$sellerIds] : []);
+
+        if (! $this->isValidFor($subtotal, $resolvedSellerIds)) {
             return 0;
         }
 
@@ -105,7 +111,7 @@ class Voucher extends Model
 
         $strategy = $discountType->toStrategy();
 
-        return $strategy->calculate($subtotal, $this->discount_value, (float) $this->max_discount);
+        return min($subtotal, $strategy->calculate($subtotal, $this->discount_value, (float) $this->max_discount));
     }
 
     /**

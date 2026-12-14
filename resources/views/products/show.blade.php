@@ -802,6 +802,7 @@
         const triggerBtn = (event && (event.currentTarget || event.target)) || document.getElementById('btn-add-to-cart');
         addToCart({
             id: {{ $product->id }},
+            seller_id: {{ $product->user_id ?? 'null' }},
             name: "{{ addslashes($product->name) }} (Size: " + size + ")",
             size: size,
             price: {{ $product->price }},
