@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Admin;
 use App\Models\Category;
 use App\Models\ChatMessage;
 use App\Models\Conversation;
@@ -14,6 +15,7 @@ use App\Models\Voucher;
 use App\Services\RevenueSplitService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class ConductorController extends Controller
@@ -45,7 +47,8 @@ class ConductorController extends Controller
 
         // 2. Metrik Pengguna & Ekosistem (1 akun tetap 1 akun walau membuka store/toko)
         $totalUsers = User::distinct()->count('id');
-        $totalAdmins = User::where('is_admin', true)->count();
+        $totalAdmins = Admin::count();
+        $adminEmails = Admin::pluck('email')->all();
         $totalSellers = User::where(function ($q) {
             $q->whereHas('products')->orWhereNotNull('store_name');
         })->count();
@@ -117,6 +120,7 @@ class ConductorController extends Controller
             'pendingOrdersCount',
             'totalUsers',
             'totalAdmins',
+            'adminEmails',
             'totalSellers',
             'totalBuyers',
             'totalProducts',
@@ -167,14 +171,25 @@ class ConductorController extends Controller
                 $userId = $request->input('user_id');
                 $targetUser = User::findOrFail($userId);
 
-                if ($targetUser->id === auth()->id()) {
+                if ($targetUser->email === Auth::guard('admin')->user()?->email) {
                     return back()->with('error', 'Conductor: Anda tidak dapat mengubah hak akses admin pada akun Anda sendiri!');
                 }
 
-                $targetUser->is_admin = ! $targetUser->is_admin;
-                $targetUser->save();
+                $existingAdmin = Admin::where('email', $targetUser->email)->first();
 
-                $statusText = $targetUser->is_admin ? 'dipromosikan menjadi Admin' : 'diturunkan dari Admin';
+                if ($existingAdmin) {
+                    $existingAdmin->delete();
+                    $statusText = 'diturunkan dari Admin';
+                } else {
+                    Admin::create([
+                        'name' => $targetUser->name,
+                        'email' => $targetUser->email,
+                        'password' => $targetUser->password,
+                        'player_tag' => $targetUser->player_tag,
+                        'avatar' => $targetUser->avatar,
+                    ]);
+                    $statusText = 'dipromosikan menjadi Admin';
+                }
 
                 return back()->with('success', "Conductor: Pengguna {$targetUser->name} berhasil {$statusText}!");
 

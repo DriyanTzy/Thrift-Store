@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Order extends Model
 {
@@ -23,6 +24,15 @@ class Order extends Model
         'payment_method',
         'payment_status',
         'order_status',
+        'shipping_courier',
+        'shipping_service',
+        'shipping_cost',
+        'tracking_number',
+        'shipping_status',
+        'shipping_address',
+        'recipient_name',
+        'recipient_phone',
+        'delivered_at',
     ];
 
     protected function casts(): array
@@ -30,6 +40,8 @@ class Order extends Model
         return [
             'total_price' => 'decimal:2',
             'discount_amount' => 'decimal:2',
+            'shipping_cost' => 'decimal:2',
+            'delivered_at' => 'datetime',
             'order_status' => OrderStatus::class,
             'payment_status' => PaymentStatus::class,
         ];
@@ -47,6 +59,30 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function trackings(): HasMany
+    {
+        return $this->hasMany(OrderTracking::class)->orderBy('created_at', 'asc');
+    }
+
+    public function latestTracking(): HasOne
+    {
+        return $this->hasOne(OrderTracking::class)->latestOfMany();
+    }
+
+    /**
+     * Tambahkan pencatatan riwayat pelacakan pengiriman (tracking event).
+     */
+    public function addTrackingEvent(string $status, string $title, ?string $description = null, ?string $location = null, ?string $actor = null): OrderTracking
+    {
+        return $this->trackings()->create([
+            'status' => $status,
+            'title' => $title,
+            'description' => $description,
+            'location' => $location,
+            'actor' => $actor ?? ($this->shipping_courier ?: 'Ekspedisi'),
+        ]);
     }
 
     public function reviews(): HasMany

@@ -9,6 +9,7 @@ use App\Http\Resources\VoucherCheckResource;
 use App\Models\Order;
 use App\Models\Product;
 use App\Services\OrderProcessingService;
+use App\Services\Shipping\ShippingService;
 use App\Services\VoucherValidationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -103,7 +104,14 @@ class OrderController extends Controller
             $groupedProducts[$storeName][] = $p;
         }
 
-        $shippingFee = 12000;
+        // Opsi Ekspedisi & Ongkir
+        $availableCouriers = ShippingService::getAvailableCouriers();
+        $courierParam = $request->query('courier', 'jne');
+        $selectedCourier = ShippingService::resolveCourier($courierParam);
+        $shippingFee = (float) $selectedCourier['cost'];
+        $shippingCourier = $selectedCourier['name'];
+        $shippingService = $selectedCourier['service'];
+
         $totalItemsCount = array_sum(array_map(fn ($p) => $p->checkout_qty, $products));
         $storeCount = count($groupedProducts);
 
@@ -128,6 +136,10 @@ class OrderController extends Controller
             'totalItemsCount',
             'subtotal',
             'shippingFee',
+            'availableCouriers',
+            'selectedCourier',
+            'shippingCourier',
+            'shippingService',
             'voucherCode',
             'discountAmount',
             'finalTotal',
@@ -173,7 +185,13 @@ class OrderController extends Controller
                 itemsData: $itemsData,
                 playerTag: $request->player_tag,
                 paymentMethod: $request->payment_method,
-                voucherCode: $request->voucher_code
+                voucherCode: $request->voucher_code,
+                shippingCourier: $request->shipping_courier,
+                shippingService: $request->shipping_service,
+                shippingCost: $request->filled('shipping_cost') ? (float) $request->shipping_cost : null,
+                shippingAddress: $request->address,
+                recipientName: $request->recipient_name,
+                recipientPhone: $request->recipient_phone,
             );
 
             if (! auth()->check()) {
@@ -214,7 +232,7 @@ class OrderController extends Controller
 
         $storeCount = count($groupedItems);
         $totalItemsCount = $order->items->sum('quantity');
-        $shippingFee = 12000;
+        $shippingFee = (float) ($order->shipping_cost ?? 12000);
         $subtotal = $order->items->sum('subtotal');
 
         $paymentMethodNames = [
@@ -303,10 +321,8 @@ class OrderController extends Controller
 
         if ($status !== 'all') {
             if ($status === OrderStatus::Processing->value) {
-                $query->where(function ($q) {
-                    $q->where('order_status', OrderStatus::Processing->value)
-                        ->orWhere('payment_status', PaymentStatus::Pending->value);
-                });
+                $query->where('payment_status', PaymentStatus::Pending->value)
+                    ->where('order_status', '!=', OrderStatus::Cancelled->value);
             } else {
                 $query->where('order_status', $status);
             }
@@ -320,22 +336,24 @@ class OrderController extends Controller
             : Order::whereIn('id', session('guest_order_ids', []));
 
         $countAll = (clone $baseQuery)->count();
-        $countProcessing = (clone $baseQuery)->where(function ($q) {
-            $q->where('order_status', OrderStatus::Processing->value)
-                ->orWhere('payment_status', PaymentStatus::Pending->value);
-        })->count();
+        $countProcessing = (clone $baseQuery)
+            ->where('payment_status', PaymentStatus::Pending->value)
+            ->where('order_status', '!=', OrderStatus::Cancelled->value)
+            ->count();
         $countCompleted = (clone $baseQuery)->where('order_status', OrderStatus::Completed->value)->count();
         $countCancelled = (clone $baseQuery)->where('order_status', OrderStatus::Cancelled->value)->count();
 
-        $unpaidTotal = (float) (clone $baseQuery)->where(function ($q) {
-            $q->where('order_status', OrderStatus::Processing->value)
-                ->orWhere('payment_status', PaymentStatus::Pending->value);
-        })->sum('total_price');
+        $unpaidTotal = (float) (clone $baseQuery)
+            ->where('payment_status', PaymentStatus::Pending->value)
+            ->where('order_status', '!=', OrderStatus::Cancelled->value)
+            ->sum('total_price');
 
-        $pendingOrders = (clone $baseQuery)->where(function ($q) {
-            $q->where('order_status', OrderStatus::Processing->value)
-                ->orWhere('payment_status', PaymentStatus::Pending->value);
-        })->with(['items.product'])->latest('created_at')->get();
+        $pendingOrders = (clone $baseQuery)
+            ->where('payment_status', PaymentStatus::Pending->value)
+            ->where('order_status', '!=', OrderStatus::Cancelled->value)
+            ->with(['items.product'])
+            ->latest('created_at')
+            ->get();
 
         return view('orders.history', compact(
             'orders',
@@ -359,5 +377,37 @@ class OrderController extends Controller
             ->firstOrFail();
 
         return view('orders.receipt', compact('order'));
+    }
+
+    /**
+     * Tampilkan halaman Pelacakan Pengiriman (Live Tracking)
+     */
+    public function tracking(string $orderNumber): View
+    {
+        $order = Order::where('order_number', $orderNumber)
+            ->with(['items.product.images', 'items.product.category', 'trackings', 'user'])
+            ->firstOrFail();
+
+        return view('orders.tracking', compact('order'));
+    }
+
+    /**
+     * Konfirmasi penerimaan paket oleh pembeli (Selesai Diterima)
+     */
+    public function confirmReceived(Order $order): RedirectResponse
+    {
+        if (auth()->check() && $order->user_id && $order->user_id !== auth()->id()) {
+            abort(403, 'Anda tidak memiliki hak untuk mengonfirmasi pesanan ini.');
+        }
+
+        app(ShippingService::class)->updateShippingStatus(
+            order: $order,
+            status: 'completed',
+            note: 'Pembeli telah mengonfirmasi bahwa seluruh barang telah sampai dan diterima dalam kondisi baik.',
+            location: $order->shipping_address ?: 'Alamat Penerima',
+            actor: auth()->check() ? auth()->user()->name : 'Pembeli'
+        );
+
+        return back()->with('success', 'Terima kasih! Pesanan #'.$order->order_number.' telah Anda konfirmasi selesai.');
     }
 }

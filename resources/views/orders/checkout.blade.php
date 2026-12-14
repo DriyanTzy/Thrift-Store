@@ -177,21 +177,49 @@
                 @endforeach
             </div>
 
-            <!-- 3. Pengiriman Reguler Card -->
-            <div style="background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 20px; padding: 1.25rem 1.75rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; box-shadow: 0 2px 12px rgba(0,0,0,0.02);">
-                <div style="display: flex; align-items: center; gap: 1rem;">
-                    <div style="width: 44px; height: 44px; border-radius: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                        <i class="fa-solid fa-truck" style="font-size: 1.2rem; color: #0F172A;"></i>
+            <!-- 3. Pilihan Opsi Pengiriman (Ekspedisi) Card -->
+            <div style="background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 20px; padding: 1.5rem 1.75rem; box-shadow: 0 2px 12px rgba(0,0,0,0.02);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                    <div style="display: flex; align-items: center; gap: 0.65rem;">
+                        <div style="width: 38px; height: 38px; border-radius: 10px; background: #0F172A; color: #22C55E; display: flex; align-items: center; justify-content: center; font-size: 1rem;">
+                            <i class="fa-solid fa-truck-fast"></i>
+                        </div>
+                        <div>
+                            <h3 style="font-size: 1.1rem; font-weight: 800; color: #0F172A; margin: 0;">Pilih Opsi Pengiriman</h3>
+                            <p style="font-size: 0.78rem; color: #64748B; margin: 0.15rem 0 0 0;">Pilih kurir ekspedisi mitra Ruang Lemari yang sesuai kebutuhanmu.</p>
+                        </div>
                     </div>
-                    <div>
-                        <h4 style="font-size: 0.95rem; font-weight: 800; color: #0F172A; margin: 0 0 0.15rem 0;">Pengiriman reguler</h4>
-                        <p style="font-size: 0.8rem; color: #64748B; margin: 0; font-weight: 500;">Estimasi tiba tersedia setelah alamat ditambahkan. Dikirim dari {{ $storeCount }} toko.</p>
-                    </div>
+                    <span style="font-size: 0.75rem; font-weight: 700; background: #DCFCE7; color: #15803D; padding: 0.2rem 0.65rem; border-radius: 20px;">
+                        {{ count($availableCouriers) }} Ekspedisi Aktif
+                    </span>
                 </div>
 
-                <div style="text-align: right; flex-shrink: 0;">
-                    <div style="font-size: 1.05rem; font-weight: 800; color: #0F172A;">Rp {{ number_format($shippingFee, 0, ',', '.') }}</div>
-                    <div style="font-size: 0.75rem; color: #64748B; font-weight: 500;">Total ongkos kirim</div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;" id="courier-grid">
+                    @foreach($availableCouriers as $cCode => $c)
+                        @php
+                            $isSelected = ($selectedCourier['code'] ?? 'jne') === $cCode;
+                        @endphp
+                        <div class="courier-choice-card {{ $isSelected ? 'selected' : '' }}"
+                             id="card-courier-{{ $cCode }}"
+                             onclick="selectCourier('{{ $cCode }}', '{{ $c['name'] }}', '{{ $c['service'] }}', {{ $c['cost'] }})"
+                             style="display: flex; align-items: flex-start; gap: 0.75rem; padding: 1rem; border-radius: 14px; border: 2px solid {{ $isSelected ? '#0F172A' : '#E2E8F0' }}; background: {{ $isSelected ? '#F8FAFC' : '#FFFFFF' }}; cursor: pointer; transition: all 0.2s;">
+                            <input type="radio" name="courier_radio" value="{{ $cCode }}" {{ $isSelected ? 'checked' : '' }} style="margin-top: 0.25rem; accent-color: #0F172A;">
+                            <div style="flex: 1;">
+                                <div style="display: flex; justify-content: space-between; align-items: center;">
+                                    <span style="font-weight: 800; font-size: 0.92rem; color: #0F172A;">{{ $c['name'] }}</span>
+                                    <span style="font-size: 0.68rem; font-weight: 800; background: rgba(15,23,42,0.06); color: {{ $c['color'] }}; padding: 0.15rem 0.45rem; border-radius: 20px;">
+                                        {{ $c['badge'] }}
+                                    </span>
+                                </div>
+                                <div style="font-size: 0.78rem; color: #64748B; margin-top: 0.2rem; font-weight: 500;">
+                                    {{ $c['service'] }} • Est. {{ $c['etd'] }}
+                                </div>
+                                <div style="font-size: 0.95rem; font-weight: 800; color: #0F172A; margin-top: 0.4rem;">
+                                    Rp {{ number_format($c['cost'], 0, ',', '.') }}
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             </div>
 
@@ -209,9 +237,19 @@
                     <span style="font-weight: 800; color: #0F172A;">Rp {{ number_format($subtotal, 0, ',', '.') }}</span>
                 </div>
 
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; font-size: 0.95rem;">
-                    <span style="color: #64748B; font-weight: 500;">Ongkos kirim</span>
-                    <span style="font-weight: 800; color: #0F172A;">Rp {{ number_format($shippingFee, 0, ',', '.') }}</span>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; font-size: 0.95rem;">
+                    <div>
+                        <span style="color: #64748B; font-weight: 500;">Ongkos kirim</span>
+                        <div id="summary-courier-name" style="font-size: 0.75rem; color: #16A34A; font-weight: 700;">
+                            {{ $shippingCourier }} ({{ $shippingService }})
+                        </div>
+                    </div>
+                    <span id="summary-shipping-fee" style="font-weight: 800; color: #0F172A;">Rp {{ number_format($shippingFee, 0, ',', '.') }}</span>
+                </div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; font-size: 0.95rem; padding-top: 0.65rem; border-top: 1px dashed #E2E8F0;">
+                    <span style="color: #0F172A; font-weight: 700;">Subtotal + Ongkir</span>
+                    <span id="summary-subtotal-with-shipping" style="font-weight: 800; color: #0F172A;">Rp {{ number_format($subtotal + $shippingFee, 0, ',', '.') }}</span>
                 </div>
 
                 <!-- Promo Badge Box -->
@@ -226,7 +264,7 @@
 
                 <div style="border-top: 1.5px solid #E2E8F0; padding-top: 1.25rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: baseline;">
                     <span style="font-size: 1.05rem; font-weight: 700; color: #0F172A;">Total</span>
-                    <span style="font-size: 1.35rem; font-weight: 900; color: #0F172A; letter-spacing: -0.5px;">Rp {{ number_format($finalTotal, 0, ',', '.') }}</span>
+                    <span id="summary-final-total" style="font-size: 1.35rem; font-weight: 900; color: #0F172A; letter-spacing: -0.5px;">Rp {{ number_format($finalTotal, 0, ',', '.') }}</span>
                 </div>
 
                 @php
@@ -235,6 +273,7 @@
                         $paymentUrl .= '&voucher_code=' . urlencode($voucherCode);
                     }
                     $paymentUrl .= '&address=' . urlencode($address);
+                    $paymentUrl .= '&courier=' . urlencode($selectedCourier['code'] ?? 'jne');
                 @endphp
 
                 <a href="{{ $paymentUrl }}" id="btn-proceed-payment" 
@@ -327,6 +366,49 @@
         btn.href = currentUrl.toString();
 
         closeAddressModal();
+    }
+
+    let subtotalValue = {{ (float) $subtotal }};
+    let discountValue = {{ (float) $discountAmount }};
+    let selectedCourierCode = '{{ $selectedCourier['code'] ?? 'jne' }}';
+
+    function selectCourier(code, name, service, cost) {
+        selectedCourierCode = code;
+
+        // Update cards style
+        document.querySelectorAll('.courier-choice-card').forEach(card => {
+            card.style.borderColor = '#E2E8F0';
+            card.style.background = '#FFFFFF';
+            const radio = card.querySelector('input[type="radio"]');
+            if (radio) radio.checked = false;
+        });
+
+        const activeCard = document.getElementById('card-courier-' + code);
+        if (activeCard) {
+            activeCard.style.borderColor = '#0F172A';
+            activeCard.style.background = '#F8FAFC';
+            const radio = activeCard.querySelector('input[type="radio"]');
+            if (radio) radio.checked = true;
+        }
+
+        // Update display text
+        document.getElementById('summary-courier-name').innerText = name + ' (' + service + ')';
+        document.getElementById('summary-shipping-fee').innerText = 'Rp ' + cost.toLocaleString('id-ID');
+
+        const subtotalWithShipping = subtotalValue + cost;
+        const subtotalWithShippingEl = document.getElementById('summary-subtotal-with-shipping');
+        if (subtotalWithShippingEl) {
+            subtotalWithShippingEl.innerText = 'Rp ' + subtotalWithShipping.toLocaleString('id-ID');
+        }
+
+        const newTotal = Math.max(0, subtotalWithShipping - discountValue);
+        document.getElementById('summary-final-total').innerText = 'Rp ' + newTotal.toLocaleString('id-ID');
+
+        // Update button URL
+        const btn = document.getElementById('btn-proceed-payment');
+        let currentUrl = new URL(btn.href, window.location.origin);
+        currentUrl.searchParams.set('courier', code);
+        btn.href = currentUrl.toString();
     }
 </script>
 @endpush

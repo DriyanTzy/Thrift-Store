@@ -812,7 +812,7 @@
                         <span id="rp-chat-badge" class="rp-cart-badge" style="background: #EF4444; display: none;">0</span>
                     </a>
 
-                    @if(auth()->user()->is_admin)
+                    @if(Auth::guard('admin')->check())
                         <a href="{{ route('admin.conductor') }}" id="conductor" class="rp-admin-badge" title="Conductor Control Center">
                             <i class="fa-solid fa-sliders" style="color: #22C55E;"></i> Conductor
                         </a>
@@ -887,7 +887,7 @@
                                     <span>Pengaturan Akun & Toko</span>
                                 </a>
 
-                                @if(auth()->user()->is_admin)
+                                @if(Auth::guard('admin')->check())
                                     <div class="rp-dropdown-divider"></div>
                                     <a href="{{ route('admin.conductor') }}" class="rp-dropdown-item" role="menuitem" style="background: rgba(34,197,94,0.08); color: #15803D;">
                                         <i class="fa-solid fa-sliders item-icon" style="color: #22C55E;"></i>

@@ -68,14 +68,18 @@
                                 Rp {{ number_format($ord->total_price, 0, ',', '.') }}
                             </span>
                         </td>
+                        @php
+                            $payStatusVal = $ord->payment_status instanceof \App\Enums\PaymentStatus ? $ord->payment_status->value : (string) $ord->payment_status;
+                            $orderStatusVal = $ord->order_status instanceof \App\Enums\OrderStatus ? $ord->order_status->value : (string) $ord->order_status;
+                        @endphp
                         <td>
-                            <span class="status-badge status-{{ $ord->payment_status }}">
-                                {{ strtoupper($ord->payment_status) }}
+                            <span class="status-badge status-{{ $payStatusVal }}">
+                                {{ strtoupper($payStatusVal) }}
                             </span>
                         </td>
                         <td>
-                            <span class="status-badge status-{{ $ord->order_status }}">
-                                {{ strtoupper($ord->order_status) }}
+                            <span class="status-badge status-{{ $orderStatusVal }}">
+                                {{ strtoupper($orderStatusVal) }}
                             </span>
                         </td>
                         <td style="text-align: right; padding-right: 1.5rem;">

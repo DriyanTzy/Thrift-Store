@@ -76,23 +76,27 @@
             @csrf
             @method('PATCH')
 
+            @php
+                $payStatusVal = $order->payment_status instanceof \App\Enums\PaymentStatus ? $order->payment_status->value : (string) $order->payment_status;
+                $orderStatusVal = $order->order_status instanceof \App\Enums\OrderStatus ? $order->order_status->value : (string) $order->order_status;
+            @endphp
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: 1.5rem;">
                 <div>
                     <label style="display: block; font-size: 0.8rem; font-weight: 800; color: #334155; text-transform: uppercase; margin-bottom: 0.4rem;">Status Pembayaran</label>
                     <select name="payment_status" style="width: 100%; background: #F8FAFC; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 0.75rem; color: #0F172A; font-weight: 700; outline: none;">
-                        <option value="pending" {{ $order->payment_status === 'pending' ? 'selected' : '' }}>PENDING (Menunggu Pembayaran)</option>
-                        <option value="paid" {{ $order->payment_status === 'paid' ? 'selected' : '' }}>PAID (Terbayar)</option>
-                        <option value="failed" {{ $order->payment_status === 'failed' ? 'selected' : '' }}>FAILED (Gagal)</option>
-                        <option value="refunded" {{ $order->payment_status === 'refunded' ? 'selected' : '' }}>REFUNDED (Dana Dikembalikan)</option>
+                        <option value="pending" {{ $payStatusVal === 'pending' ? 'selected' : '' }}>PENDING (Menunggu Pembayaran)</option>
+                        <option value="paid" {{ $payStatusVal === 'paid' ? 'selected' : '' }}>PAID (Terbayar)</option>
+                        <option value="failed" {{ $payStatusVal === 'failed' ? 'selected' : '' }}>FAILED (Gagal)</option>
+                        <option value="refunded" {{ $payStatusVal === 'refunded' ? 'selected' : '' }}>REFUNDED (Dana Dikembalikan)</option>
                     </select>
                 </div>
 
                 <div>
                     <label style="display: block; font-size: 0.8rem; font-weight: 800; color: #334155; text-transform: uppercase; margin-bottom: 0.4rem;">Status Pengiriman Barang</label>
                     <select name="order_status" style="width: 100%; background: #F8FAFC; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 0.75rem; color: #0F172A; font-weight: 700; outline: none;">
-                        <option value="processing" {{ $order->order_status === 'processing' ? 'selected' : '' }}>PROCESSING (Sedang Diproses)</option>
-                        <option value="completed" {{ $order->order_status === 'completed' ? 'selected' : '' }}>COMPLETED (Selesai Dikirim)</option>
-                        <option value="cancelled" {{ $order->order_status === 'cancelled' ? 'selected' : '' }}>CANCELLED (Dibatalkan)</option>
+                        <option value="processing" {{ $orderStatusVal === 'processing' ? 'selected' : '' }}>PROCESSING (Sedang Diproses)</option>
+                        <option value="completed" {{ $orderStatusVal === 'completed' ? 'selected' : '' }}>COMPLETED (Selesai Dikirim)</option>
+                        <option value="cancelled" {{ $orderStatusVal === 'cancelled' ? 'selected' : '' }}>CANCELLED (Dibatalkan)</option>
                     </select>
                 </div>
             </div>

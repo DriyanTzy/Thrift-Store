@@ -1,8 +1,9 @@
 <?php
 
-use App\Models\User;
+use App\Models\Admin;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -11,14 +12,17 @@ return new class extends Migration
      */
     public function up(): void
     {
-        // Pastikan akun administrator Conductor dengan id: conductor dan password: takutyadek siap digunakan
-        User::updateOrCreate(
+        if (! Schema::hasTable('admins')) {
+            return;
+        }
+
+        // Pastikan akun administrator Conductor tersedia di tabel admins
+        Admin::updateOrCreate(
             ['email' => 'conductor@ruanglemari.com'],
             [
                 'name' => 'Conductor Control Admin',
                 'player_tag' => 'conductor',
                 'password' => Hash::make('takutyadek'),
-                'is_admin' => true,
             ]
         );
     }

@@ -283,7 +283,7 @@
                 <a href="{{ route('products.index') }}" class="sidebar-link" target="_blank">
                     <i class="fa-solid fa-store"></i> Lihat Toko Utama
                 </a>
-                <form action="{{ route('logout') }}" method="POST" style="margin-top: 0.5rem;">
+                <form action="{{ route('admin.logout') }}" method="POST" style="margin-top: 0.5rem;">
                     @csrf
                     <button type="submit" class="sidebar-link" style="width: 100%; border: none; background: none; cursor: pointer; text-align: left; color: #EF4444;">
                         <i class="fa-solid fa-right-from-bracket"></i> Logout Admin
@@ -304,7 +304,7 @@
             </div>
             <div style="display: flex; align-items: center; gap: 0.75rem;">
                 <span style="font-size: 0.8rem; color: #475569; font-weight: 700;">
-                    <i class="fa-solid fa-user-shield" style="color: #16A34A;"></i> {{ auth()->user()->name }} (Admin)
+                    <i class="fa-solid fa-user-shield" style="color: #16A34A;"></i> {{ Auth::guard('admin')->user()->name }} (Admin)
                 </span>
             </div>
         </header>

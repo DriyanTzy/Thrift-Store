@@ -145,7 +145,11 @@
         <input type="hidden" name="items" value="{{ $itemsJson }}">
         <input type="hidden" name="player_tag" value="{{ $playerTag }}">
         <input type="hidden" name="address" value="{{ $address }}">
+        <input type="hidden" name="recipient_name" value="{{ $recipientName }}">
         <input type="hidden" name="voucher_code" value="{{ $voucherCode }}">
+        <input type="hidden" name="shipping_courier" value="{{ $shippingCourier }}">
+        <input type="hidden" name="shipping_service" value="{{ $shippingService }}">
+        <input type="hidden" name="shipping_cost" value="{{ $shippingFee }}">
         <input type="hidden" name="payment_method" id="selected-payment-input" value="bca_va">
 
         <div class="payment-grid">
@@ -303,9 +307,19 @@
                         <span style="font-weight: 800; color: #0F172A;">Rp {{ number_format($subtotal, 0, ',', '.') }}</span>
                     </div>
 
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; font-size: 0.95rem;">
-                        <span style="color: #64748B; font-weight: 500;">Ongkos kirim</span>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; font-size: 0.95rem;">
+                        <div>
+                            <span style="color: #64748B; font-weight: 500;">Ongkos kirim</span>
+                            <div style="font-size: 0.75rem; color: #16A34A; font-weight: 700;">
+                                {{ $shippingCourier }} ({{ $shippingService }})
+                            </div>
+                        </div>
                         <span style="font-weight: 800; color: #0F172A;">Rp {{ number_format($shippingFee, 0, ',', '.') }}</span>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; font-size: 0.95rem; padding-top: 0.65rem; border-top: 1px dashed #E2E8F0;">
+                        <span style="color: #0F172A; font-weight: 700;">Subtotal + Ongkir</span>
+                        <span style="font-weight: 800; color: #0F172A;">Rp {{ number_format($subtotal + $shippingFee, 0, ',', '.') }}</span>
                     </div>
 
                     <!-- Promo Badge Box -->
@@ -342,14 +356,14 @@
                     </p>
                 </div>
 
-                <!-- Pengiriman Reguler & Back to Checkout Card -->
+                <!-- Pengiriman Card -->
                 <div style="background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 20px; padding: 1.5rem; display: flex; flex-direction: column; gap: 0.75rem;">
                     <div style="display: flex; align-items: flex-start; gap: 0.75rem;">
-                        <i class="fa-solid fa-truck" style="font-size: 1.1rem; color: #0F172A; margin-top: 0.15rem;"></i>
+                        <i class="fa-solid fa-truck-fast" style="font-size: 1.1rem; color: #0F172A; margin-top: 0.15rem;"></i>
                         <div>
-                            <h4 style="font-size: 0.9rem; font-weight: 800; color: #0F172A; margin: 0 0 0.25rem 0;">Pengiriman reguler</h4>
+                            <h4 style="font-size: 0.9rem; font-weight: 800; color: #0F172A; margin: 0 0 0.25rem 0;">{{ $shippingCourier }} ({{ $shippingService }})</h4>
                             <p style="font-size: 0.78rem; color: #64748B; margin: 0; line-height: 1.4;">
-                                Alamat penerima: <strong>{{ Str::limit($address, 38) }}</strong>. Tidak ada pengiriman sungguhan.
+                                Alamat: <strong>{{ Str::limit($address, 38) }}</strong>
                             </p>
                         </div>
                     </div>
@@ -360,13 +374,14 @@
                             $checkoutBackUrl .= '&voucher_code=' . urlencode($voucherCode);
                         }
                         $checkoutBackUrl .= '&address=' . urlencode($address);
+                        $checkoutBackUrl .= '&courier=' . urlencode($selectedCourier['code'] ?? 'jne');
                     @endphp
 
                     <div style="border-top: 1px solid #E2E8F0; padding-top: 0.75rem; margin-top: 0.25rem;">
                         <a href="{{ $checkoutBackUrl }}" style="font-size: 0.85rem; font-weight: 800; color: #0F172A; text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; transition: color 0.2s;"
                            onmouseover="this.style.color='#22C55E';"
                            onmouseout="this.style.color='#0F172A';">
-                            <i class="fa-solid fa-arrow-left"></i> Kembali ke checkout
+                            <i class="fa-solid fa-arrow-left"></i> Ubah pengiriman / item
                         </a>
                     </div>
                 </div>

@@ -645,8 +645,11 @@
                                     <strong>{{ $u->products_count }}</strong> produk • <strong>{{ $u->orders_count }}</strong> order
                                 </span>
                             </td>
+                            @php
+                                $isUserAdmin = in_array($u->email, $adminEmails ?? []);
+                            @endphp
                             <td>
-                                @if($u->is_admin)
+                                @if($isUserAdmin)
                                     <span style="background: rgba(124, 58, 237, 0.12); color: #7C3AED; font-weight: 800; font-size: 0.72rem; padding: 0.2rem 0.55rem; border-radius: 20px; border: 1px solid rgba(124, 58, 237, 0.25);">
                                         <i class="fa-solid fa-crown"></i> ADMIN
                                     </span>
@@ -657,13 +660,13 @@
                                 @endif
                             </td>
                             <td style="text-align: right;">
-                                @if($u->id !== auth()->id())
+                                @if($u->email !== Auth::guard('admin')->user()?->email)
                                     <form action="{{ route('admin.conductor.action') }}" method="POST" style="display: inline;" onsubmit="return confirm('Ubah status admin untuk {{ $u->name }}?')">
                                         @csrf
                                         <input type="hidden" name="action" value="toggle_admin">
                                         <input type="hidden" name="user_id" value="{{ $u->id }}">
-                                        <button type="submit" style="background: none; border: 1px solid #CBD5E1; border-radius: 8px; padding: 0.3rem 0.65rem; font-size: 0.75rem; font-weight: 700; cursor: pointer; color: {{ $u->is_admin ? '#EF4444' : '#16A34A' }};">
-                                            {{ $u->is_admin ? 'Turunkan dari Admin' : 'Jadikan Admin' }}
+                                        <button type="submit" style="background: none; border: 1px solid #CBD5E1; border-radius: 8px; padding: 0.3rem 0.65rem; font-size: 0.75rem; font-weight: 700; cursor: pointer; color: {{ $isUserAdmin ? '#EF4444' : '#16A34A' }};">
+                                            {{ $isUserAdmin ? 'Turunkan dari Admin' : 'Jadikan Admin' }}
                                         </button>
                                     </form>
                                 @else

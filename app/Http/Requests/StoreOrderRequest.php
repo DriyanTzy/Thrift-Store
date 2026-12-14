@@ -23,6 +23,11 @@ class StoreOrderRequest extends FormRequest
             'voucher_code' => 'nullable|string',
             'address' => 'nullable|string',
             'shipping_fee' => 'nullable|numeric',
+            'shipping_cost' => 'nullable|numeric',
+            'shipping_courier' => 'nullable|string',
+            'shipping_service' => 'nullable|string',
+            'recipient_name' => 'nullable|string',
+            'recipient_phone' => 'nullable|string',
         ];
     }
 }

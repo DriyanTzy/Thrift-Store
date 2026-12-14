@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Admin;
 use App\Models\Category;
 use App\Models\Conversation;
 use App\Models\Order;
@@ -316,13 +317,12 @@ class MarketplaceEnhancementsTest extends TestCase
 
     public function test_conductor_control_center_accessible_by_admin(): void
     {
-        $admin = User::factory()->create([
+        $admin = Admin::factory()->create([
             'name' => 'Conductor Commander',
             'email' => 'conductor@admin.com',
-            'is_admin' => true,
         ]);
 
-        $this->actingAs($admin);
+        $this->actingAs($admin, 'admin');
 
         $response = $this->get(route('admin.conductor'));
         $response->assertStatus(200);
@@ -339,7 +339,7 @@ class MarketplaceEnhancementsTest extends TestCase
             'is_admin' => false,
         ]);
 
-        $this->actingAs($regularUser);
+        $this->actingAs($regularUser, 'admin');
 
         $response = $this->get(route('admin.conductor'));
         $response->assertRedirect('/');
@@ -348,16 +348,14 @@ class MarketplaceEnhancementsTest extends TestCase
 
     public function test_conductor_control_center_executes_actions(): void
     {
-        $admin = User::factory()->create([
-            'is_admin' => true,
-        ]);
+        $admin = Admin::factory()->create();
 
         $targetUser = User::factory()->create([
             'name' => 'Target User',
             'is_admin' => false,
         ]);
 
-        $this->actingAs($admin);
+        $this->actingAs($admin, 'admin');
 
         // 1. Clear cache action
         $cacheAction = $this->post(route('admin.conductor.action'), [
@@ -378,8 +376,9 @@ class MarketplaceEnhancementsTest extends TestCase
         ]);
         $toggleAction->assertSessionHas('success');
 
-        $targetUser->refresh();
-        $this->assertTrue($targetUser->is_admin);
+        $this->assertDatabaseHas('admins', [
+            'email' => $targetUser->email,
+        ]);
     }
 
     public function test_unauthenticated_admin_access_redirects_to_dedicated_admin_login_door(): void
@@ -390,10 +389,9 @@ class MarketplaceEnhancementsTest extends TestCase
 
     public function test_admin_door_allows_admin_and_rejects_regular_customer(): void
     {
-        $admin = User::factory()->create([
+        $admin = Admin::factory()->create([
             'email' => 'admin_secret@ruanglemari.com',
             'password' => bcrypt('secretAdminPass123'),
-            'is_admin' => true,
         ]);
 
         $customer = User::factory()->create([
@@ -408,7 +406,7 @@ class MarketplaceEnhancementsTest extends TestCase
             'password' => 'customerPass123',
         ]);
         $customerAttempt->assertSessionHasErrors(['email']);
-        $this->assertGuest();
+        $this->assertGuest('admin');
 
         // 2. Admin logs in via admin door -> ACCEPTED
         $adminAttempt = $this->post(route('admin.login.submit'), [
@@ -416,15 +414,14 @@ class MarketplaceEnhancementsTest extends TestCase
             'password' => 'secretAdminPass123',
         ]);
         $adminAttempt->assertRedirect('/admin/conductor');
-        $this->assertAuthenticatedAs($admin);
+        $this->assertAuthenticatedAs($admin, 'admin');
     }
 
     public function test_customer_door_allows_customer_and_rejects_admin(): void
     {
-        $admin = User::factory()->create([
+        $admin = Admin::factory()->create([
             'email' => 'admin_door_test@ruanglemari.com',
             'password' => bcrypt('secretAdminPass123'),
-            'is_admin' => true,
         ]);
 
         $customer = User::factory()->create([
@@ -452,13 +449,12 @@ class MarketplaceEnhancementsTest extends TestCase
 
     public function test_conductor_admin_login_with_id_and_password(): void
     {
-        $admin = User::firstOrCreate(
+        $admin = Admin::firstOrCreate(
             ['email' => 'conductor@ruanglemari.com'],
             [
                 'name' => 'Conductor Commander',
                 'player_tag' => 'conductor',
                 'password' => bcrypt('takutyadek'),
-                'is_admin' => true,
             ]
         );
 
@@ -469,7 +465,7 @@ class MarketplaceEnhancementsTest extends TestCase
         ]);
 
         $response->assertRedirect('/admin/conductor');
-        $this->assertAuthenticatedAs($admin);
+        $this->assertAuthenticatedAs($admin, 'admin');
 
         // Test Conductor dashboard displays 100% - 12% business logic
         $dashboard = $this->get(route('admin.conductor'));
@@ -481,9 +477,9 @@ class MarketplaceEnhancementsTest extends TestCase
         $dashboard->assertSee('88%');
 
         // Test admin logout redirects to admin login door
-        $logoutResponse = $this->post(route('logout'));
+        $logoutResponse = $this->post(route('admin.logout'));
         $logoutResponse->assertRedirect(route('admin.login'));
-        $this->assertGuest();
+        $this->assertGuest('admin');
     }
 
     public function test_public_store_view_displays_store_profile_picture_and_navbar_menu(): void
@@ -522,14 +518,12 @@ class MarketplaceEnhancementsTest extends TestCase
             'is_admin' => false,
         ]);
 
-        // 2. Secret Admin user
-        $secretAdmin = User::create([
+        // 2. Secret Admin user (di tabel admins terpisah)
+        $secretAdmin = Admin::create([
             'name' => 'Super Conductor Admin',
             'email' => 'admin_secret_search@ruanglemari.com',
-            'store_name' => 'Admin Secret Store',
             'player_tag' => 'conductor_boss',
             'password' => bcrypt('password123'),
-            'is_admin' => true,
         ]);
 
         // Search for 'Budi' -> Regular user found
@@ -543,5 +537,44 @@ class MarketplaceEnhancementsTest extends TestCase
         $responseAdmin->assertStatus(200);
         $responseAdmin->assertDontSee('Super Conductor Admin');
         $responseAdmin->assertDontSee('Admin Secret Store');
+    }
+
+    public function test_quick_login_admin_always_succeeds_and_redirects_to_conductor(): void
+    {
+        $response = $this->get(route('quick.login.admin'));
+
+        $response->assertRedirect(route('admin.conductor'));
+        $this->assertAuthenticated('admin');
+        $this->assertTrue(auth('admin')->user()->isAdmin());
+        $this->assertEquals('conductor@ruanglemari.com', auth('admin')->user()->email);
+    }
+
+    public function test_quick_login_user_always_succeeds_and_redirects(): void
+    {
+        $response = $this->get(route('quick.login.user'));
+
+        $response->assertRedirect('/');
+        $this->assertAuthenticated('web');
+        $this->assertFalse(auth('web')->user()->isAdmin());
+    }
+
+    public function test_seamless_fallback_switch_between_admin_and_user(): void
+    {
+        // 1. Quick login as admin (guard admin)
+        $this->get(route('quick.login.admin'));
+        $this->assertTrue(auth('admin')->user()->isAdmin());
+
+        // 2. Quick login as user (guard web) — TIDAK logout admin!
+        $switchResponse = $this->get(route('quick.login.user'));
+        $switchResponse->assertRedirect('/');
+        $this->assertFalse(auth('web')->user()->isAdmin());
+        $this->assertTrue(auth('admin')->check());
+
+        // 3. Quick login as expedition (guard expedition) — semua 3 aktif simultan!
+        $expResponse = $this->get(route('quick.login.expedition', 'jne'));
+        $expResponse->assertRedirect(route('expedition.dashboard', ['courier' => 'jne']));
+        $this->assertTrue(auth('expedition')->user()->isExpedition());
+        $this->assertTrue(auth('web')->check());
+        $this->assertTrue(auth('admin')->check());
     }
 }

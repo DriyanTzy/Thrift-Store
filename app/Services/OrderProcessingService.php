@@ -12,6 +12,7 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\User;
 use App\Models\Voucher;
+use App\Services\Shipping\ShippingService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -35,8 +36,26 @@ class OrderProcessingService
         string $playerTag,
         string $paymentMethod,
         ?string $voucherCode = null,
+        ?string $shippingCourier = null,
+        ?string $shippingService = null,
+        ?float $shippingCost = null,
+        ?string $shippingAddress = null,
+        ?string $recipientName = null,
+        ?string $recipientPhone = null,
     ): Order {
-        return DB::transaction(function () use ($buyer, $itemsData, $playerTag, $paymentMethod, $voucherCode) {
+        return DB::transaction(function () use (
+            $buyer,
+            $itemsData,
+            $playerTag,
+            $paymentMethod,
+            $voucherCode,
+            $shippingCourier,
+            $shippingService,
+            $shippingCost,
+            $shippingAddress,
+            $recipientName,
+            $recipientPhone
+        ) {
             $orderNumber = 'RP-'.date('Ymd').'-'.strtoupper(Str::random(6));
             $playerTag = strtolower(trim($playerTag));
 
@@ -46,9 +65,16 @@ class OrderProcessingService
                 throw OrderDomainException::outOfStock();
             }
 
+            // Selesaikan informasi ekspedisi & ongkos kirim
+            $courierInfo = ShippingService::resolveCourier($shippingCourier);
+            $courierName = $courierInfo['name'];
+            $serviceName = $shippingService ?: $courierInfo['service'];
+            $costAmount = $shippingCost !== null ? (float) $shippingCost : (float) $courierInfo['cost'];
+            $trackingNumber = ShippingService::generateTrackingNumber($courierInfo['code']);
+
             // Validasi & terapkan voucher
             [$discountAmount, $resolvedCode] = $this->applyVoucher($voucherCode, $subtotal, $sellerIds);
-            $finalPrice = max(0, $subtotal - $discountAmount);
+            $finalPrice = max(0, $subtotal + $costAmount - $discountAmount);
 
             // Potong stok & catat ke ledger
             foreach ($orderItems as $item) {
@@ -76,7 +102,24 @@ class OrderProcessingService
                 'payment_method' => $paymentMethod,
                 'payment_status' => PaymentStatus::Pending->value,
                 'order_status' => OrderStatus::Processing->value,
+                'shipping_courier' => $courierName,
+                'shipping_service' => $serviceName,
+                'shipping_cost' => $costAmount,
+                'tracking_number' => $trackingNumber,
+                'shipping_status' => 'pending',
+                'shipping_address' => $shippingAddress,
+                'recipient_name' => $recipientName ?: ($buyer?->name ?? 'Pembeli'),
+                'recipient_phone' => $recipientPhone ?: ($buyer?->phone ?? null),
             ]);
+
+            // Buat timeline tracking awal
+            $order->addTrackingEvent(
+                status: 'order_created',
+                title: 'Pesanan Berhasil Dibuat',
+                description: 'Pesanan #'.$orderNumber.' dibuat dengan opsi pengiriman '.$courierName.' ('.$serviceName.'). Menunggu pembayaran.',
+                location: 'Ruang Lemari Checkout Gate',
+                actor: 'Sistem Ruang Lemari'
+            );
 
             // Buat item pesanan
             foreach ($orderItems as $item) {
@@ -118,6 +161,16 @@ class OrderProcessingService
         }
 
         $order->markAsPaid();
+        $order->shipping_status = 'processing';
+        $order->save();
+
+        $order->addTrackingEvent(
+            status: 'payment_confirmed',
+            title: 'Pembayaran Terverifikasi & Lunas',
+            description: 'Pembayaran pesanan telah dikonfirmasi. Penjual sedang menyiapkan pesanan untuk diserahkan ke kurir '.$order->shipping_courier.'.',
+            location: 'Ruang Lemari Payment Gateway',
+            actor: 'Sistem Pembayaran'
+        );
     }
 
     /**
@@ -140,6 +193,16 @@ class OrderProcessingService
             }
 
             $order->markAsCancelled();
+            $order->shipping_status = 'cancelled';
+            $order->save();
+
+            $order->addTrackingEvent(
+                status: 'cancelled',
+                title: 'Pesanan Dibatalkan',
+                description: 'Pesanan #'.$order->order_number.' telah dibatalkan. Pengiriman dihentikan dan stok barang telah dikembalikan.',
+                location: 'Ruang Lemari System',
+                actor: 'Pembeli / Admin'
+            );
 
             // Dispatch domain event: OrderCancelled
             OrderCancelled::dispatch($order, $actorId);

@@ -17,6 +17,8 @@ class User extends Authenticatable
         'password',
         'player_tag',
         'is_admin',
+        'is_expedition',
+        'courier_code',
         'phone',
         'avatar',
         'address',
@@ -41,6 +43,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_admin' => 'boolean',
+            'is_expedition' => 'boolean',
         ];
     }
 
@@ -106,6 +109,14 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return (bool) $this->is_admin;
+    }
+
+    /**
+     * User ini adalah akun kurir / ekspedisi mitra.
+     */
+    public function isExpedition(): bool
+    {
+        return (bool) $this->is_expedition;
     }
 
     /**

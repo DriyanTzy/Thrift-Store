@@ -102,13 +102,17 @@
         <div style="display: flex; gap: 0.5rem;">
             <span style="font-weight: 800; min-width: 150px; color: #0F172A;">Status:</span>
             @php
-                $statusColors = [
-                    'completed' => ['bg' => '#DCFCE7', 'text' => '#166534', 'label' => 'Selesai'],
-                    'processing' => ['bg' => '#FEF9C3', 'text' => '#854D0E', 'label' => 'Diproses'],
-                    'cancelled' => ['bg' => '#FEE2E2', 'text' => '#991B1B', 'label' => 'Dibatalkan'],
-                    'pending' => ['bg' => '#F1F5F9', 'text' => '#475569', 'label' => 'Menunggu'],
-                ];
-                $statusInfo = $statusColors[$order->status] ?? $statusColors['pending'];
+                $paySt = $order->payment_status instanceof \App\Enums\PaymentStatus ? $order->payment_status->value : (string) $order->payment_status;
+                $orderSt = $order->order_status instanceof \App\Enums\OrderStatus ? $order->order_status->value : (string) $order->order_status;
+                $isPaid = ($paySt === 'paid' || $orderSt === 'completed' || in_array($order->shipping_status ?? '', ['delivered', 'completed']));
+
+                if ($orderSt === 'cancelled' || $paySt === 'failed') {
+                    $statusInfo = ['bg' => '#FEE2E2', 'text' => '#991B1B', 'label' => 'Dibatalkan'];
+                } elseif ($isPaid) {
+                    $statusInfo = ['bg' => '#DCFCE7', 'text' => '#166534', 'label' => 'Pembayaran Selesai'];
+                } else {
+                    $statusInfo = ['bg' => '#FEF3C7', 'text' => '#92400E', 'label' => 'Menunggu Pembayaran'];
+                }
             @endphp
             <span style="background: {{ $statusInfo['bg'] }}; color: {{ $statusInfo['text'] }}; font-size: 0.8rem; font-weight: 800; padding: 0.1rem 0.65rem; border-radius: 6px;">
                 {{ $statusInfo['label'] }}
@@ -203,16 +207,33 @@
 
     <!-- Price Breakdown -->
     @php
+        $itemsSubtotal = (float) $order->items->sum('subtotal');
+        $shippingCost = (float) ($order->shipping_cost ?? 0);
+        $discountAmount = (float) ($order->discount_amount ?? 0);
         $tax = round($order->total_price * 11 / 111);
-        $subtotalBeforeTax = $order->total_price - $tax;
     @endphp
     <div style="margin-bottom: 2.5rem; font-size: 0.95rem; line-height: 1.8;">
         <div style="display: flex; justify-content: space-between; color: #64748B; font-size: 0.9rem;">
             <span>Subtotal ({{ $order->items->sum('quantity') }} barang)</span>
-            <span>Rp {{ number_format($subtotalBeforeTax, 0, ',', '.') }}</span>
+            <span>Rp {{ number_format($itemsSubtotal, 0, ',', '.') }}</span>
         </div>
+        <div style="display: flex; justify-content: space-between; color: #64748B; font-size: 0.9rem;">
+            <span>
+                Ongkos Kirim
+                @if($order->shipping_courier)
+                    ({{ $order->shipping_courier }}{{ $order->shipping_service ? ' - ' . $order->shipping_service : '' }})
+                @endif
+            </span>
+            <span>Rp {{ number_format($shippingCost, 0, ',', '.') }}</span>
+        </div>
+        @if($discountAmount > 0)
+            <div style="display: flex; justify-content: space-between; color: #16A34A; font-size: 0.9rem;">
+                <span>Diskon{{ $order->voucher_code ? ' (' . $order->voucher_code . ')' : '' }}</span>
+                <span>-Rp {{ number_format($discountAmount, 0, ',', '.') }}</span>
+            </div>
+        @endif
         <div style="display: flex; justify-content: space-between; color: #64748B; font-size: 0.85rem;">
-            <span>PPN (11%)</span>
+            <span>PPN (11% termasuk)</span>
             <span>Rp {{ number_format($tax, 0, ',', '.') }}</span>
         </div>
 

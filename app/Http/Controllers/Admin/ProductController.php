@@ -37,7 +37,7 @@ class ProductController extends Controller
         $validated = $request->validated();
         $validated['slug'] = Str::slug($validated['name']).'-'.Str::random(4);
         $validated['is_active'] = $request->has('is_active');
-        $validated['user_id'] = auth()->id();
+        $validated['user_id'] = null;
 
         $product = Product::create($validated);
 
@@ -48,7 +48,7 @@ class ProductController extends Controller
                 type: 'in',
                 reason: 'Stok awal barang ditambahkan oleh Admin',
                 reference: 'initial',
-                userId: auth()->id()
+                userId: null
             );
         }
 
@@ -89,7 +89,7 @@ class ProductController extends Controller
         if ($oldStock !== $newStock) {
             StockMovement::create([
                 'product_id' => $product->id,
-                'user_id' => auth()->id(),
+                'user_id' => null,
                 'type' => $newStock > $oldStock ? 'in' : 'adjustment',
                 'quantity' => abs($newStock - $oldStock),
                 'stock_before' => $oldStock,

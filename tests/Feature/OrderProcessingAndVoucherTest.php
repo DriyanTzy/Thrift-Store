@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Admin;
 use App\Models\Category;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -75,7 +76,8 @@ class OrderProcessingAndVoucherTest extends TestCase
             'user_id' => $this->buyer->id,
             'payment_status' => 'pending',
             'order_status' => 'processing',
-            'total_price' => 400000,
+            'shipping_cost' => 12000,
+            'total_price' => 412000,
         ]);
 
         // Stock must be reserved/deducted
@@ -126,7 +128,8 @@ class OrderProcessingAndVoucherTest extends TestCase
             'user_id' => $this->buyer->id,
             'voucher_code' => 'DISKON50',
             'discount_amount' => 50000,
-            'total_price' => 150000,
+            'shipping_cost' => 12000,
+            'total_price' => 162000,
             'order_status' => 'processing',
         ]);
 
@@ -208,12 +211,11 @@ class OrderProcessingAndVoucherTest extends TestCase
     {
         Storage::fake('public');
 
-        $admin = User::factory()->create([
+        $admin = Admin::factory()->create([
             'email' => 'admin@conductor.test',
-            'is_admin' => true,
         ]);
 
-        $this->actingAs($admin);
+        $this->actingAs($admin, 'admin');
 
         $file = UploadedFile::fake()->image('category_banner.jpg', 600, 400);
 

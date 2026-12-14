@@ -174,9 +174,11 @@
                     $firstItemProduct = $order->items->first()?->product;
                     $seller = $firstItemProduct?->user;
                     $sellerName = $seller ? $seller->store_name : 'Ruang Lemari Official Store';
-                    $isPending = ($order->order_status === 'processing' || $order->payment_status === 'pending');
-                    $isCancelled = ($order->order_status === 'cancelled' || $order->payment_status === 'cancelled');
-                    $isCompleted = ($order->order_status === 'completed' && $order->payment_status === 'paid');
+                    $orderStVal = $order->order_status instanceof \App\Enums\OrderStatus ? $order->order_status->value : (string) $order->order_status;
+                    $payStVal = $order->payment_status instanceof \App\Enums\PaymentStatus ? $order->payment_status->value : (string) $order->payment_status;
+                    $isPending = ($payStVal === 'pending' && $orderStVal !== 'cancelled');
+                    $isCancelled = ($orderStVal === 'cancelled' || $payStVal === 'failed');
+                    $isCompleted = ($orderStVal === 'completed' && $payStVal === 'paid');
                 @endphp
                 <div style="background: #FFFFFF; border: 1.5px solid {{ $isPending ? '#FDE68A' : ($isCancelled ? '#FECACA' : '#E2E8F0') }}; border-radius: 16px; margin-bottom: 1.25rem; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.02); transition: border-color 0.2s;">
                     
@@ -205,20 +207,36 @@
                             <span style="font-size: 0.78rem; color: #64748B;">{{ $order->created_at->format('d M Y, H:i') }}</span>
                             <span style="color: #CBD5E1;">|</span>
                             <span style="font-size: 0.78rem; font-family: monospace; color: #64748B;">#{{ $order->order_number }}</span>
+                            @if($order->shipping_courier)
+                                <span style="color: #CBD5E1;">|</span>
+                                <span style="font-size: 0.72rem; font-weight: 700; background: #F1F5F9; color: #475569; padding: 0.15rem 0.45rem; border-radius: 6px;">
+                                    <i class="fa-solid fa-truck-fast"></i> {{ $order->shipping_courier }}
+                                </span>
+                            @endif
                         </div>
 
                         <div style="display: flex; align-items: center; gap: 0.5rem;">
                             @if($isPending)
                                 <span style="background: #FEF3C7; color: #B45309; font-weight: 800; font-size: 0.75rem; padding: 0.25rem 0.65rem; border-radius: 20px; display: inline-flex; align-items: center; gap: 0.3rem; border: 1px solid #FDE68A;">
-                                    <i class="fa-solid fa-clock"></i> Menunggu Pembayaran (Processing)
+                                    <i class="fa-solid fa-clock"></i> Menunggu Pembayaran
                                 </span>
                             @elseif($isCancelled)
                                 <span style="background: #FEE2E2; color: #B91C1C; font-weight: 800; font-size: 0.75rem; padding: 0.25rem 0.65rem; border-radius: 20px; display: inline-flex; align-items: center; gap: 0.3rem; border: 1px solid #FECACA;">
                                     <i class="fa-solid fa-circle-xmark"></i> Dibatalkan
                                 </span>
                             @else
+                                @php
+                                    $shipLabel = match($order->shipping_status ?? '') {
+                                        'shipped' => 'Diterima Ekspedisi',
+                                        'in_transit' => 'Dalam Perjalanan',
+                                        'out_for_delivery' => 'Sedang Diantar Kurir',
+                                        'delivered' => 'Terkirim di Tujuan',
+                                        'completed' => 'Selesai',
+                                        default => 'Diproses Penjual',
+                                    };
+                                @endphp
                                 <span style="background: rgba(34, 197, 94, 0.12); color: #16A34A; font-weight: 800; font-size: 0.75rem; padding: 0.25rem 0.65rem; border-radius: 20px; display: inline-flex; align-items: center; gap: 0.3rem; border: 1px solid rgba(34, 197, 94, 0.3);">
-                                    <i class="fa-solid fa-circle-check"></i> Selesai
+                                    <i class="fa-solid fa-truck"></i> {{ $shipLabel }}
                                 </span>
                             @endif
                         </div>
@@ -387,11 +405,30 @@
                                     <i class="fa-solid fa-star" style="color: #CA8A04;"></i> Beri Ulasan
                                 </button>
 
-                                <a href="{{ route('orders.receipt', $order->order_number) }}" 
-                                   style="background: #0F172A; border: 1.5px solid #0F172A; color: #FFFFFF; border-radius: 10px; font-size: 0.8rem; font-weight: 800; padding: 0.45rem 0.95rem; text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; transition: all 0.2s;" 
+                                <a href="{{ route('orders.tracking', $order->order_number) }}" 
+                                   style="background: #0F172A; border: 1.5px solid #0F172A; color: #4ADE80; border-radius: 10px; font-size: 0.8rem; font-weight: 800; padding: 0.45rem 0.95rem; text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; transition: all 0.2s;" 
                                    onmouseover="this.style.background='#1E293B';" 
                                    onmouseout="this.style.background='#0F172A';">
-                                    <i class="fa-solid fa-file-invoice"></i> Tanda Terima
+                                    <i class="fa-solid fa-truck-fast"></i> Lacak Paket
+                                </a>
+
+                                @if(in_array($order->shipping_status ?? '', ['shipped', 'in_transit', 'out_for_delivery', 'delivered']) && $order->order_status !== \App\Enums\OrderStatus::Completed)
+                                    <form action="{{ route('orders.confirm_received', $order->id) }}" method="POST" style="margin: 0;" onsubmit="return confirm('Konfirmasi bahwa barang pesanan #{{ $order->order_number }} telah Anda terima?');">
+                                        @csrf
+                                        <button type="submit" 
+                                                style="background: #22C55E; border: 1.5px solid #16A34A; color: #0F172A; border-radius: 10px; font-size: 0.8rem; font-weight: 900; padding: 0.45rem 0.95rem; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem; box-shadow: 0 2px 8px rgba(34,197,94,0.3); transition: all 0.2s;" 
+                                                onmouseover="this.style.background='#16A34A'; this.style.color='#FFFFFF';" 
+                                                onmouseout="this.style.background='#22C55E'; this.style.color='#0F172A';">
+                                            <i class="fa-solid fa-circle-check"></i> Konfirmasi Terima
+                                        </button>
+                                    </form>
+                                @endif
+
+                                <a href="{{ route('orders.receipt', $order->order_number) }}" 
+                                   style="background: #FFFFFF; border: 1.5px solid #CBD5E1; color: #0F172A; border-radius: 10px; font-size: 0.8rem; font-weight: 800; padding: 0.45rem 0.95rem; text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; transition: all 0.2s;" 
+                                   onmouseover="this.style.background='#F8FAFC';" 
+                                   onmouseout="this.style.background='#FFFFFF';">
+                                    <i class="fa-solid fa-file-invoice"></i> Nota
                                 </a>
                             @endif
                         </div>

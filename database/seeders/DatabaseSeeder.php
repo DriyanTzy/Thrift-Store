@@ -26,13 +26,58 @@ class DatabaseSeeder extends Seeder
         );
 
         // 2. Create Demo User
-        $user = User::create([
-            'name' => 'Shaw Nouzen',
-            'email' => 'andriyanmaulana49@gmail.com',
-            'password' => Hash::make('password123'),
-            'player_tag' => 'andriyanmaulana49@gmail.com',
-            'is_admin' => false,
-        ]);
+        $user = User::firstOrCreate(
+            ['email' => 'andriyanmaulana49@gmail.com'],
+            [
+                'name' => 'Shaw Nouzen',
+                'password' => Hash::make('password123'),
+                'player_tag' => 'andriyanmaulana49@gmail.com',
+                'is_admin' => false,
+            ]
+        );
+
+        // 2b. Create Expedition Accounts (Opsi Pengiriman yang Ada)
+        $expeditions = [
+            [
+                'name' => 'JNE Express Officer',
+                'email' => 'jne@ruanglemari.com',
+                'courier_code' => 'jne',
+                'store_name' => 'JNE Express Official Logistics',
+            ],
+            [
+                'name' => 'J&T Express Officer',
+                'email' => 'jnt@ruanglemari.com',
+                'courier_code' => 'jnt',
+                'store_name' => 'J&T Express Logistics',
+            ],
+            [
+                'name' => 'SiCepat Ekspres Officer',
+                'email' => 'sicepat@ruanglemari.com',
+                'courier_code' => 'sicepat',
+                'store_name' => 'SiCepat Ekspres Hub',
+            ],
+            [
+                'name' => 'Ruang Lemari Express Kurir',
+                'email' => 'kurir@ruanglemari.com',
+                'courier_code' => 'ruanglemari_express',
+                'store_name' => 'Ruang Lemari Instant & Sameday',
+            ],
+        ];
+
+        foreach ($expeditions as $exp) {
+            User::updateOrCreate(
+                ['email' => $exp['email']],
+                [
+                    'name' => $exp['name'],
+                    'password' => Hash::make('password123'),
+                    'player_tag' => $exp['courier_code'],
+                    'is_admin' => false,
+                    'is_expedition' => true,
+                    'courier_code' => $exp['courier_code'],
+                    'store_name' => $exp['store_name'],
+                ]
+            );
+        }
 
         // 3. Create Thrifting Categories
         $jaket = Category::create([
